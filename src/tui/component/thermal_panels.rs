@@ -14,6 +14,7 @@ use crate::{
             thermal_graph_panel::ThermalGraphPanelComponent, thermal_panel::ThermalPanelComponent,
             AdjustableComponent, AdjustablePanel, Component,
         },
+        graph_style::GraphStyle,
         theme::Theme,
     },
 };
@@ -45,6 +46,10 @@ impl AdjustableComponent for ThermalPanelsComponent {
 }
 
 impl Component for ThermalPanelsComponent {
+    fn set_graph_style(&mut self, style: GraphStyle) {
+        self.graph_panel.set_graph_style(style);
+    }
+
     fn handle_input(&mut self, event: Event) -> Option<AppEvent> {
         if let Event::Key(key) = event {
             if self.thermal_panel.0.is_selected() && key.kind == KeyEventKind::Press {

@@ -14,6 +14,7 @@ use crate::{
             charge_graph_panel::ChargeGraphPanelComponent, charge_panel::ChargePanelComponent,
             AdjustableComponent, AdjustablePanel, Component,
         },
+        graph_style::GraphStyle,
         theme::Theme,
     },
 };
@@ -39,6 +40,10 @@ impl ChargePanelsComponent {
 }
 
 impl Component for ChargePanelsComponent {
+    fn set_graph_style(&mut self, style: GraphStyle) {
+        self.graph_panel.set_graph_style(style);
+    }
+
     fn record_sample(&mut self, info: &FrameworkInfo) {
         self.graph_panel.record_sample(info);
     }

@@ -4,7 +4,7 @@ use ratatui::{crossterm::event::Event, layout::Rect, prelude::*, Frame};
 use crate::{
     app::AppEvent,
     framework::info::FrameworkInfo,
-    tui::{control::AdjustableControl, theme::Theme},
+    tui::{control::AdjustableControl, graph_style::GraphStyle, theme::Theme},
 };
 
 pub mod brightness_panel;
@@ -22,6 +22,8 @@ pub mod thermal_panels;
 pub mod title;
 
 pub trait Component {
+    fn set_graph_style(&mut self, _style: GraphStyle) {}
+
     fn record_sample(&mut self, _info: &FrameworkInfo) {}
 
     fn handle_input(&mut self, _event: Event) -> Option<AppEvent> {

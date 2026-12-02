@@ -3,7 +3,10 @@ use ratatui::{
     Frame,
 };
 
-use crate::{framework::info::FrameworkInfo, tui::theme::Theme};
+use crate::{
+    framework::info::FrameworkInfo,
+    tui::{graph_style::GraphStyle, theme::Theme},
+};
 
 use super::history_graph::HistoryGraph;
 
@@ -22,6 +25,7 @@ pub(super) struct TemperatureSeries {
 }
 
 pub struct ThermalGraphPanelComponent {
+    style: GraphStyle,
     fan_rpm_series: HistoryGraph,
     temperatures: Vec<TemperatureSeries>,
     selected: Option<usize>,
@@ -36,10 +40,15 @@ impl Default for ThermalGraphPanelComponent {
 impl ThermalGraphPanelComponent {
     pub fn new() -> Self {
         Self {
+            style: GraphStyle::default(),
             fan_rpm_series: HistoryGraph::new(FAN_SCALE_FLOOR_RPM, FAN_SCALE_STEP_RPM),
             temperatures: Vec::new(),
             selected: None,
         }
+    }
+
+    pub(super) fn set_graph_style(&mut self, style: GraphStyle) {
+        self.style = style;
     }
 
     pub(super) fn temperatures(&self) -> &[TemperatureSeries] {
@@ -124,7 +133,10 @@ impl ThermalGraphPanelComponent {
     }
 
     pub(super) fn render(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
-        let fan = self.fan_rpm_series.bars(theme.thermal_graph_dark);
+        let fan = self
+            .fan_rpm_series
+            .bars(theme.thermal_graph_dark)
+            .style(self.style);
         if let Some(selected) = self.selected {
             let [fan_area, temp_area] =
                 Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)])
@@ -134,6 +146,7 @@ impl ThermalGraphPanelComponent {
                 self.temperatures[selected]
                     .history
                     .bars(theme.thermal_graph_light)
+                    .style(self.style)
                     .mirrored(),
                 temp_area,
             );

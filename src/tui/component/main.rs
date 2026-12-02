@@ -15,6 +15,7 @@ use crate::{
             smbios_panel::SmbiosPanelComponent, thermal_panels::ThermalPanelsComponent,
             AdjustableComponent, Component,
         },
+        graph_style::GraphStyle,
         theme::Theme,
     },
 };
@@ -98,6 +99,12 @@ impl MainComponent {
 }
 
 impl Component for MainComponent {
+    fn set_graph_style(&mut self, style: GraphStyle) {
+        for panel in &mut self.adjustable_panels {
+            panel.set_graph_style(style);
+        }
+    }
+
     fn record_sample(&mut self, info: &FrameworkInfo) {
         for panel in &mut self.adjustable_panels {
             panel.record_sample(info);

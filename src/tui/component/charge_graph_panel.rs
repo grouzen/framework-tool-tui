@@ -5,7 +5,7 @@ use ratatui::{
 
 use crate::{
     framework::info::FrameworkInfo,
-    tui::{component::Component, theme::Theme},
+    tui::{component::Component, graph_style::GraphStyle, theme::Theme},
 };
 
 use super::history_graph::HistoryGraph;
@@ -16,6 +16,7 @@ const CURRENT_SCALE_FLOOR_MA: u32 = 100;
 const CURRENT_SCALE_STEP_MA: u32 = 50;
 
 pub struct ChargeGraphPanelComponent {
+    style: GraphStyle,
     voltage_series: HistoryGraph,
     current_series: HistoryGraph,
 }
@@ -29,6 +30,7 @@ impl Default for ChargeGraphPanelComponent {
 impl ChargeGraphPanelComponent {
     pub fn new() -> Self {
         Self {
+            style: GraphStyle::default(),
             voltage_series: HistoryGraph::new(VOLTAGE_SCALE_FLOOR_MV, VOLTAGE_SCALE_STEP_MV),
             current_series: HistoryGraph::new(CURRENT_SCALE_FLOOR_MA, CURRENT_SCALE_STEP_MA),
         }
@@ -36,6 +38,10 @@ impl ChargeGraphPanelComponent {
 }
 
 impl Component for ChargeGraphPanelComponent {
+    fn set_graph_style(&mut self, style: GraphStyle) {
+        self.style = style;
+    }
+
     fn record_sample(&mut self, info: &FrameworkInfo) {
         self.voltage_series.push(info.charger_voltage);
         self.current_series.push(info.charger_current);
@@ -46,12 +52,15 @@ impl Component for ChargeGraphPanelComponent {
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(area);
 
         frame.render_widget(
-            self.voltage_series.bars(theme.charge_voltage_graph_light),
+            self.voltage_series
+                .bars(theme.charge_voltage_graph_light)
+                .style(self.style),
             voltage_area,
         );
         frame.render_widget(
             self.current_series
                 .bars(theme.charge_current_graph_light)
+                .style(self.style)
                 .mirrored(),
             current_area,
         );

@@ -1,3 +1,4 @@
+use framework_lib::power::{FanSpeed, TempSensor};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     Frame,
@@ -14,13 +15,12 @@ const FAN_SCALE_FLOOR_RPM: u32 = 120;
 const FAN_SCALE_STEP_RPM: u32 = 100;
 const TEMP_SCALE_FLOOR_CELSIUS: u32 = 2;
 const TEMP_SCALE_STEP_CELSIUS: u32 = 5;
-const FAN_STALLED: u16 = 0xfffe;
-const TEMP_NOT_PRESENT: u8 = 0xff;
 
 pub(super) struct TemperatureSeries {
+    index: u8,
     pub(super) name: String,
-    pub(super) reading: Option<i16>,
-    present: bool,
+    pub(super) reading: Option<u8>,
+    pub(super) present: bool,
     history: HistoryGraph,
 }
 
@@ -94,45 +94,50 @@ impl ThermalGraphPanelComponent {
     }
 
     pub(super) fn record_sample(&mut self, info: &FrameworkInfo) {
-        let rpm = info
-            .fan_rpm
-            .as_ref()
-            .and_then(|rpms| rpms.first())
-            .copied()
-            .filter(|&rpm| rpm != FAN_STALLED);
-        self.fan_rpm_series.push(rpm.map(u32::from));
+        let rpm = match info.present_fans().next().map(|fan| fan.speed) {
+            Some(FanSpeed::Rpm(rpm)) => Some(u32::from(rpm)),
+            _ => None,
+        };
+        self.fan_rpm_series.push(rpm);
 
         for series in &mut self.temperatures {
             series.reading = None;
         }
-        for sensor in &info.temp_sensors {
-            let series = match self
-                .temperatures
-                .iter()
-                .position(|series| series.name == sensor.name)
-            {
-                Some(index) => &mut self.temperatures[index],
-                None => {
-                    self.temperatures.push(TemperatureSeries {
-                        name: sensor.name.clone(),
-                        reading: None,
-                        present: false,
-                        history: HistoryGraph::new(
-                            TEMP_SCALE_FLOOR_CELSIUS,
-                            TEMP_SCALE_STEP_CELSIUS,
-                        ),
-                    });
-                    self.temperatures.last_mut().expect("sensor was just added")
+        if let Some(thermal) = &info.thermal {
+            for series in &mut self.temperatures {
+                series.present = false;
+            }
+            for sensor in &thermal.sensors {
+                let series = match self
+                    .temperatures
+                    .iter()
+                    .position(|series| series.index == sensor.index)
+                {
+                    Some(index) => &mut self.temperatures[index],
+                    None => {
+                        self.temperatures.push(TemperatureSeries {
+                            index: sensor.index,
+                            name: sensor.name.clone(),
+                            reading: None,
+                            present: false,
+                            history: HistoryGraph::new(
+                                TEMP_SCALE_FLOOR_CELSIUS,
+                                TEMP_SCALE_STEP_CELSIUS,
+                            ),
+                        });
+                        self.temperatures.last_mut().expect("sensor was just added")
+                    }
+                };
+                series.name.clone_from(&sensor.name);
+                series.present = true;
+                if let TempSensor::Ok(temp) = sensor.temp {
+                    series.reading = Some(temp);
                 }
-            };
-            series.present = sensor.raw_value != TEMP_NOT_PRESENT;
-            series.reading = sensor.temp_celsius;
+            }
         }
 
         for series in &mut self.temperatures {
-            series
-                .history
-                .push(series.reading.map(|temp| temp.max(0) as u32));
+            series.history.push(series.reading.map(u32::from));
         }
 
         if let Some(name) = &self.preferred_sensor {
@@ -183,41 +188,43 @@ impl ThermalGraphPanelComponent {
 
 #[cfg(test)]
 mod tests {
-    use crate::framework::info::TempSensorInfo;
+    use framework_lib::power::{TempSensorInfo, ThermalInfo};
 
     use super::*;
+
+    fn snapshot(sensors: &[(u8, &str, u8)]) -> FrameworkInfo {
+        FrameworkInfo {
+            thermal: Some(ThermalInfo {
+                sensors: sensors
+                    .iter()
+                    .map(|&(index, name, temp)| TempSensorInfo {
+                        index,
+                        name: name.into(),
+                        temp: TempSensor::Ok(temp),
+                    })
+                    .collect(),
+                fans: Vec::new(),
+                throttle: None,
+            }),
+            ..FrameworkInfo::default()
+        }
+    }
 
     #[test]
     fn cycles_present_sensors_and_keeps_selection_during_a_failed_read() {
         let mut graph = ThermalGraphPanelComponent::new();
-        let info = FrameworkInfo {
-            temp_sensors: [
-                ("Absent", 0xff, None),
-                ("CPU", 123, Some(50)),
-                ("Battery", 113, Some(40)),
-            ]
-            .into_iter()
-            .map(|(name, raw_value, temp_celsius)| TempSensorInfo {
-                name: name.into(),
-                temp_celsius,
-                raw_value,
-            })
-            .collect(),
-            ..FrameworkInfo::default()
-        };
+        graph.record_sample(&snapshot(&[(1, "CPU", 50), (2, "Battery", 40)]));
+        assert_eq!(graph.selected(), Some(0));
 
-        graph.record_sample(&info);
-        assert_eq!(graph.selected(), Some(1));
-
-        graph.cycle_temperature(false);
-        assert_eq!(graph.selected(), Some(2));
+        assert_eq!(graph.cycle_temperature(false), Some("Battery"));
 
         graph.record_sample(&FrameworkInfo::default());
-        assert_eq!(graph.selected(), Some(2));
-        assert_eq!(graph.temperatures()[2].reading, None);
-
-        graph.cycle_temperature(true);
         assert_eq!(graph.selected(), Some(1));
+        assert_eq!(graph.temperatures()[1].reading, None);
+
+        graph.record_sample(&snapshot(&[(1, "CPU", 50)]));
+        assert_eq!(graph.selected(), Some(0));
+        assert_eq!(graph.cycle_temperature(true), None);
     }
 
     #[test]
@@ -225,30 +232,11 @@ mod tests {
         let config: crate::config::Config =
             toml::from_str("theme = \"default\"\nthermal_sensor = \"Battery\"").unwrap();
         let mut graph = ThermalGraphPanelComponent::with_preferred_sensor(config.thermal_sensor);
-        let mut info = FrameworkInfo {
-            temp_sensors: vec![
-                TempSensorInfo {
-                    name: "CPU".into(),
-                    temp_celsius: Some(50),
-                    raw_value: 123,
-                },
-                TempSensorInfo {
-                    name: "Battery".into(),
-                    temp_celsius: None,
-                    raw_value: TEMP_NOT_PRESENT,
-                },
-            ],
-            ..FrameworkInfo::default()
-        };
 
-        graph.record_sample(&info);
+        graph.record_sample(&snapshot(&[(1, "CPU", 50)]));
         assert_eq!(graph.selected(), Some(0));
 
-        info.temp_sensors[1].raw_value = 113;
-        info.temp_sensors[1].temp_celsius = Some(40);
-        info.temp_sensors.reverse();
-        graph.record_sample(&info);
-
+        graph.record_sample(&snapshot(&[(0, "Battery", 40), (1, "CPU", 50)]));
         assert_eq!(graph.selected(), Some(1));
         assert_eq!(graph.cycle_temperature(true), Some("CPU"));
     }

@@ -1,3 +1,4 @@
+use framework_lib::power::FanSpeed;
 use ratatui::{
     layout::{Constraint, Flex, Layout, Rect},
     prelude::*,
@@ -22,9 +23,10 @@ impl ThermalPanelComponent {
         theme: &Theme,
         info: &FrameworkInfo,
     ) {
-        let fan_rpm_text = match info.fan_rpm.as_ref().and_then(|rpms| rpms.first()) {
-            Some(&rpm) => format!("{} RPM", rpm),
-            None => "N/A".to_string(),
+        let fan_rpm_text = match info.present_fans().next().map(|fan| fan.speed) {
+            Some(FanSpeed::Rpm(rpm)) => format!("{rpm} RPM"),
+            Some(FanSpeed::Stalled) => "Stalled".to_string(),
+            _ => "N/A".to_string(),
         };
 
         frame.render_widget(Paragraph::new("▼ Fan Speed"), key_area);
@@ -70,7 +72,13 @@ impl ThermalPanelComponent {
         info: &FrameworkInfo,
         graph: &ThermalGraphPanelComponent,
     ) {
-        let sensor_count = graph.temperatures().len();
+        let sensors: Vec<_> = graph
+            .temperatures()
+            .iter()
+            .enumerate()
+            .filter(|(_, sensor)| sensor.present)
+            .collect();
+        let sensor_count = sensors.len();
         // Fan row, temperature rows, borders, and optional padding.
         let panel_height = 1 + sensor_count + 4;
 
@@ -92,8 +100,9 @@ impl ThermalPanelComponent {
                 .areas(inner);
 
         let visible_sensors = usize::from(keys_area.height.saturating_sub(1)).min(sensor_count);
-        let first_sensor = graph
-            .selected()
+        let first_sensor = sensors
+            .iter()
+            .position(|(index, _)| Some(*index) == graph.selected())
             .map_or(0, |selected| (selected + 1).saturating_sub(visible_sensors))
             .min(sensor_count - visible_sensors);
         let vertical_constraints = vec![Constraint::Length(1); visible_sensors + 1];
@@ -111,7 +120,7 @@ impl ThermalPanelComponent {
         }
 
         // Render each temp sensor in subsequent rows
-        for (i, sensor) in graph.temperatures()[first_sensor..first_sensor + visible_sensors]
+        for (i, &(index, sensor)) in sensors[first_sensor..first_sensor + visible_sensors]
             .iter()
             .enumerate()
         {
@@ -124,7 +133,7 @@ impl ThermalPanelComponent {
                     value_area,
                     theme,
                     sensor,
-                    graph.selected() == Some(first_sensor + i),
+                    graph.selected() == Some(index),
                 );
             }
         }

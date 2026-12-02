@@ -1,3 +1,4 @@
+use framework_lib::power::FanSpeed;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     prelude::*,
@@ -98,14 +99,16 @@ impl Component for TitleComponent {
         }
 
         // FAN speed
-        if let Some(fan_rpm) = &info.fan_rpm {
-            let text = fan_rpm
-                .iter()
-                .enumerate()
-                .map(|(n, rpm)| format!("FAN{}: {} RPM", n + 1, rpm))
-                .collect::<Vec<String>>()
-                .join(", ");
-
+        let fan_speeds = info
+            .present_fans()
+            .map(|fan| match fan.speed {
+                FanSpeed::Rpm(rpm) => format!("FAN{}: {rpm} RPM", fan.index + 1),
+                FanSpeed::Stalled => format!("FAN{}: Stalled", fan.index + 1),
+                FanSpeed::NotPresent => unreachable!("only present fans are listed"),
+            })
+            .collect::<Vec<_>>();
+        if !fan_speeds.is_empty() {
+            let text = fan_speeds.join(", ");
             frame.render_widget(
                 Paragraph::new(format!("[ {} ]", text))
                     .style(Style::default().fg(theme.informative_text)),

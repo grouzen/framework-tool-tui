@@ -39,6 +39,10 @@ impl ChargePanelsComponent {
 }
 
 impl Component for ChargePanelsComponent {
+    fn record_sample(&mut self, info: &FrameworkInfo) {
+        self.graph_panel.record_sample(info);
+    }
+
     fn handle_input(&mut self, event: Event) -> Option<AppEvent> {
         // Forward input to the charge panel
         self.charge_panel.handle_input(event)

@@ -37,6 +37,10 @@ impl ThermalPanelsComponent {
 }
 
 impl Component for ThermalPanelsComponent {
+    fn record_sample(&mut self, info: &FrameworkInfo) {
+        self.graph_panel.record_sample(info);
+    }
+
     fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, info: &FrameworkInfo) {
         let block = Block::default()
             .borders(Borders::ALL)

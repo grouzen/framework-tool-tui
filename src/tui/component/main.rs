@@ -98,6 +98,11 @@ impl MainComponent {
 }
 
 impl Component for MainComponent {
+    fn record_sample(&mut self, info: &FrameworkInfo) {
+        self.adjustable_panels[0].record_sample(info);
+        self.thermal_panels.record_sample(info);
+    }
+
     fn handle_input(&mut self, event: Event) -> Option<crate::app::AppEvent> {
         if let Event::Key(key) = &event {
             if key.kind == KeyEventKind::Press && key.code == KeyCode::Tab {

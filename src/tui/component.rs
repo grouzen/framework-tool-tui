@@ -12,6 +12,7 @@ pub mod charge_graph_panel;
 pub mod charge_panel;
 pub mod charge_panels;
 pub mod footer;
+mod history_graph;
 pub mod main;
 pub mod privacy_panel;
 pub mod smbios_panel;
@@ -21,6 +22,8 @@ pub mod thermal_panels;
 pub mod title;
 
 pub trait Component {
+    fn record_sample(&mut self, _info: &FrameworkInfo) {}
+
     fn handle_input(&mut self, _event: Event) -> Option<AppEvent> {
         None
     }

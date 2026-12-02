@@ -68,6 +68,7 @@ impl App {
             match event_loop.next().await? {
                 Event::Tick => {
                     self.info = self.framework.get_info();
+                    self.tui.record_sample(&self.info);
                 }
                 Event::Input(event) => {
                     if let Some(app_event) = self.tui.handle_input(event)? {

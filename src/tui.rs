@@ -45,15 +45,22 @@ impl Tui {
     ) -> color_eyre::Result<Self> {
         let theme = Theme::from_variant(config.theme);
 
+        let mut main = MainComponent::new(fingerprint, info);
+        main.record_sample(info);
+
         Ok(Self {
             title: TitleComponent::new(theme.variant),
-            main: MainComponent::new(fingerprint, info),
+            main,
             footer: FooterComponent,
             theme,
             error_message: None,
             tick_interval_ms: config.tick_interval_ms,
             config,
         })
+    }
+
+    pub(crate) fn record_sample(&mut self, info: &FrameworkInfo) {
+        self.main.record_sample(info);
     }
 
     pub fn next_theme(&mut self) {

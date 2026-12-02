@@ -7,8 +7,11 @@ use crate::{framework::info::FrameworkInfo, tui::theme::Theme};
 
 use super::history_graph::HistoryGraph;
 
-const FAN_RPM_MAX: u32 = 6_000;
-const TEMP_CELSIUS_MAX: u32 = 110;
+const FAN_SCALE_FLOOR_RPM: u32 = 120;
+const FAN_SCALE_STEP_RPM: u32 = 100;
+const TEMP_SCALE_FLOOR_CELSIUS: u32 = 2;
+const TEMP_SCALE_STEP_CELSIUS: u32 = 5;
+const FAN_STALLED: u16 = 0xfffe;
 const TEMP_NOT_PRESENT: u8 = 0xff;
 
 pub(super) struct TemperatureSeries {
@@ -33,7 +36,7 @@ impl Default for ThermalGraphPanelComponent {
 impl ThermalGraphPanelComponent {
     pub fn new() -> Self {
         Self {
-            fan_rpm_series: HistoryGraph::new(FAN_RPM_MAX),
+            fan_rpm_series: HistoryGraph::new(FAN_SCALE_FLOOR_RPM, FAN_SCALE_STEP_RPM),
             temperatures: Vec::new(),
             selected: None,
         }
@@ -68,7 +71,12 @@ impl ThermalGraphPanelComponent {
     }
 
     pub(super) fn record_sample(&mut self, info: &FrameworkInfo) {
-        let rpm = info.fan_rpm.as_ref().and_then(|rpms| rpms.first()).copied();
+        let rpm = info
+            .fan_rpm
+            .as_ref()
+            .and_then(|rpms| rpms.first())
+            .copied()
+            .filter(|&rpm| rpm != FAN_STALLED);
         self.fan_rpm_series.push(rpm.map(u32::from));
 
         for series in &mut self.temperatures {
@@ -86,7 +94,10 @@ impl ThermalGraphPanelComponent {
                         name: sensor.name.clone(),
                         reading: None,
                         present: false,
-                        history: HistoryGraph::new(TEMP_CELSIUS_MAX),
+                        history: HistoryGraph::new(
+                            TEMP_SCALE_FLOOR_CELSIUS,
+                            TEMP_SCALE_STEP_CELSIUS,
+                        ),
                     });
                     self.temperatures.last_mut().expect("sensor was just added")
                 }

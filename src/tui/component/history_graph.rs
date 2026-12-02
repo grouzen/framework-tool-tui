@@ -6,17 +6,26 @@ const HISTORY_SIZE: usize = 200;
 const BRAILLE_UP: [&str; 9] = [" ", "⡀", "⣀", "⣄", "⣤", "⣦", "⣶", "⣷", "⣿"];
 const BRAILLE_DOWN: [&str; 9] = [" ", "⠁", "⠉", "⠋", "⠛", "⠟", "⠿", "⡿", "⣿"];
 const STEPS_PER_CELL: u32 = 8;
+const LOW_SAMPLES_TO_SHRINK: u8 = 5;
 
 pub(super) struct HistoryGraph {
     samples: VecDeque<Option<u32>>,
-    max: u32,
+    scale_floor: u32,
+    scale_step: u32,
+    upper_bound: u32,
+    low_samples: u8,
+    low_peak: u32,
 }
 
 impl HistoryGraph {
-    pub(super) fn new(max: u32) -> Self {
+    pub(super) fn new(scale_floor: u32, scale_step: u32) -> Self {
         Self {
             samples: VecDeque::with_capacity(HISTORY_SIZE),
-            max,
+            scale_floor,
+            scale_step,
+            upper_bound: scale_floor,
+            low_samples: 0,
+            low_peak: 0,
         }
     }
 
@@ -25,6 +34,30 @@ impl HistoryGraph {
             self.samples.pop_front();
         }
         self.samples.push_back(sample);
+
+        match sample {
+            Some(value) if value > self.upper_bound => self.rescale(value),
+            Some(value) if u64::from(value) * 2 < u64::from(self.upper_bound) => {
+                self.low_samples += 1;
+                self.low_peak = self.low_peak.max(value);
+                if self.low_samples == LOW_SAMPLES_TO_SHRINK {
+                    self.rescale(self.low_peak);
+                }
+            }
+            _ => self.reset_low_samples(),
+        }
+    }
+
+    fn rescale(&mut self, peak: u32) {
+        let step = u64::from(self.scale_step);
+        let rounded = (u64::from(peak) * 6).div_ceil(5 * step) * step;
+        self.upper_bound = (rounded.min(u64::from(u32::MAX)) as u32).max(self.scale_floor);
+        self.reset_low_samples();
+    }
+
+    fn reset_low_samples(&mut self) {
+        self.low_samples = 0;
+        self.low_peak = 0;
     }
 
     pub(super) fn bars(&self, color: Color) -> Bars<'_> {
@@ -56,14 +89,15 @@ impl Widget for Bars<'_> {
         } else {
             BRAILLE_UP
         };
+        let max = u64::from(self.graph.upper_bound);
         let max_steps = u32::from(area.height) * STEPS_PER_CELL;
+
         for (x, sample) in (area.left()..area.right())
             .rev()
             .zip(self.graph.samples.iter().rev())
         {
             let Some(sample) = sample else { continue };
-            let max = u64::from(self.graph.max);
-            let scaled = u64::from((*sample).min(self.graph.max)) * u64::from(max_steps);
+            let scaled = u64::from((*sample).min(self.graph.upper_bound)) * u64::from(max_steps);
             let mut steps = ((scaled + max / 2) / max) as u32;
 
             for offset in 0..area.height {
@@ -91,23 +125,49 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shows_raw_samples_and_gaps_in_the_newest_columns() {
-        let mut graph = HistoryGraph::new(8);
-        for sample in [Some(1), Some(2), Some(20), None, Some(2)] {
-            graph.push(sample);
-        }
-        let area = Rect::new(0, 0, 4, 1);
-        let mut buf = Buffer::empty(area);
+    fn expands_immediately_and_shrinks_after_five_low_samples() {
+        let mut graph = HistoryGraph::new(100, 50);
+        graph.push(Some(3_000));
+        assert_eq!(graph.upper_bound, 3_600);
 
+        for sample in [400, 450, 400, 400] {
+            graph.push(Some(sample));
+        }
+        assert_eq!(graph.upper_bound, 3_600);
+
+        graph.push(Some(400));
+        assert_eq!(graph.upper_bound, 550);
+
+        let area = Rect::new(0, 0, 6, 1);
+        let mut buf = Buffer::empty(area);
         graph.bars(Color::Red).render(area, &mut buf);
 
         let symbols: Vec<_> = (0..area.width).map(|x| buf[(x, 0)].symbol()).collect();
-        assert_eq!(symbols, ["⣀", "⣿", " ", "⣀"]);
+        assert_eq!(symbols, ["⣿", "⣶", "⣷", "⣶", "⣶", "⣶"]);
+    }
+
+    #[test]
+    fn missing_and_midrange_readings_break_the_low_streak() {
+        let mut graph = HistoryGraph::new(100, 50);
+        graph.push(Some(500));
+
+        for interruption in [None, Some(300)] {
+            for _ in 0..4 {
+                graph.push(Some(10));
+            }
+            graph.push(interruption);
+            assert_eq!(graph.upper_bound, 600);
+        }
+
+        for _ in 0..5 {
+            graph.push(Some(10));
+        }
+        assert_eq!(graph.upper_bound, 100);
     }
 
     #[test]
     fn mirrors_partial_bars_and_leaves_unused_columns_blank() {
-        let mut graph = HistoryGraph::new(16);
+        let mut graph = HistoryGraph::new(16, 1);
         graph.push(Some(3));
         let area = Rect::new(0, 0, 2, 2);
         let mut buf = Buffer::empty(area);

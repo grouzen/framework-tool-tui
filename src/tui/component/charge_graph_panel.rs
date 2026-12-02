@@ -10,8 +10,10 @@ use crate::{
 
 use super::history_graph::HistoryGraph;
 
-const VOLTAGE_MAX_MV: u32 = 20_000;
-const CURRENT_MAX_MA: u32 = 5_000;
+const VOLTAGE_SCALE_FLOOR_MV: u32 = 400;
+const VOLTAGE_SCALE_STEP_MV: u32 = 500;
+const CURRENT_SCALE_FLOOR_MA: u32 = 100;
+const CURRENT_SCALE_STEP_MA: u32 = 50;
 
 pub struct ChargeGraphPanelComponent {
     voltage_series: HistoryGraph,
@@ -27,8 +29,8 @@ impl Default for ChargeGraphPanelComponent {
 impl ChargeGraphPanelComponent {
     pub fn new() -> Self {
         Self {
-            voltage_series: HistoryGraph::new(VOLTAGE_MAX_MV),
-            current_series: HistoryGraph::new(CURRENT_MAX_MA),
+            voltage_series: HistoryGraph::new(VOLTAGE_SCALE_FLOOR_MV, VOLTAGE_SCALE_STEP_MV),
+            current_series: HistoryGraph::new(CURRENT_SCALE_FLOOR_MA, CURRENT_SCALE_STEP_MA),
         }
     }
 }

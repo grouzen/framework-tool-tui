@@ -170,6 +170,12 @@ impl Theme {
             bar_background: Color::Indexed(0),
             highlighted_text: Color::Indexed(4),
             informative_text: Color::Indexed(5),
+            charge_voltage_graph_light: Color::Indexed(12),
+            charge_voltage_graph_dark: Color::Indexed(4),
+            charge_current_graph_light: Color::Indexed(11),
+            charge_current_graph_dark: Color::Indexed(3),
+            thermal_graph_light: Color::Indexed(9),
+            thermal_graph_dark: Color::Indexed(1),
         }
     }
 

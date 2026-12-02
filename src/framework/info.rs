@@ -322,10 +322,7 @@ fn pd_ports_info(pd_ports: Vec<Option<UsbPdPowerInfo>>, platform: Option<Platfor
     info
 }
 
-pub fn temp_sensors_info(
-    temps: Option<&[u8]>,
-    platform: Option<Platform>,
-) -> Vec<TempSensorInfo> {
+pub fn temp_sensors_info(temps: Option<&[u8]>, platform: Option<Platform>) -> Vec<TempSensorInfo> {
     let Some(temps) = temps else {
         return Vec::new();
     };

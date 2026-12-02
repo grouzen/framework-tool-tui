@@ -1,7 +1,7 @@
 use ratatui::{
     layout::{Constraint, Flex, Layout, Rect},
     prelude::*,
-    widgets::{Block, BorderType, Borders, Paragraph},
+    widgets::{Block, Borders, Paragraph},
     Frame,
 };
 
@@ -81,7 +81,7 @@ impl ThermalPanelComponent {
         let block = Block::default()
             .title(" Thermal ")
             .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
+            .border_type(self.0.border_type())
             .border_style(self.0.borders_style(theme));
 
         let inner = block.inner(area);

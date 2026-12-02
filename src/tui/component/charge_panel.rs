@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Constraint, Flex, Layout, Rect},
     prelude::*,
     style::Styled,
-    widgets::{Block, BorderType, Borders, Gauge, Paragraph},
+    widgets::{Block, Borders, Gauge, Paragraph},
     Frame,
 };
 
@@ -350,7 +350,7 @@ impl Component for ChargePanelComponent {
         let block = Block::default()
             .title(" Charge ")
             .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
+            .border_type(self.0.border_type())
             .border_style(self.0.borders_style(theme));
 
         let [keys_area, values_area] =

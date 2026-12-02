@@ -1,5 +1,5 @@
 pub mod pd_ports_panel;
-use ratatui::{crossterm::event::Event, layout::Rect, prelude::*, Frame};
+use ratatui::{crossterm::event::Event, layout::Rect, prelude::*, widgets::BorderType, Frame};
 
 use crate::{
     app::AppEvent,
@@ -117,6 +117,14 @@ impl AdjustablePanel {
             selected
         } else {
             default
+        }
+    }
+
+    fn border_type(&self) -> BorderType {
+        if self.is_selected() {
+            BorderType::Thick
+        } else {
+            BorderType::Rounded
         }
     }
 

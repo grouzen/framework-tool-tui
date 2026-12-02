@@ -30,6 +30,14 @@ pub struct MainComponent {
 
 impl MainComponent {
     pub fn new(finterprint: Arc<Fingerprint>, info: &FrameworkInfo) -> Self {
+        Self::with_thermal_sensor(finterprint, info, None)
+    }
+
+    pub(in crate::tui) fn with_thermal_sensor(
+        finterprint: Arc<Fingerprint>,
+        info: &FrameworkInfo,
+        thermal_sensor: Option<String>,
+    ) -> Self {
         let mut adjustable_panels: Vec<Box<dyn AdjustableComponent>> = Vec::new();
         let charge_panels = Box::new(ChargePanelsComponent::new());
 
@@ -41,7 +49,9 @@ impl MainComponent {
             adjustable_panels.push(brightness_panel);
         }
 
-        adjustable_panels.push(Box::new(ThermalPanelsComponent::new()));
+        adjustable_panels.push(Box::new(ThermalPanelsComponent::with_preferred_sensor(
+            thermal_sensor,
+        )));
 
         Self {
             privacy_panel: PrivacyPanelComponent,

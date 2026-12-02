@@ -29,6 +29,7 @@ pub struct ThermalGraphPanelComponent {
     fan_rpm_series: HistoryGraph,
     temperatures: Vec<TemperatureSeries>,
     selected: Option<usize>,
+    preferred_sensor: Option<String>,
 }
 
 impl Default for ThermalGraphPanelComponent {
@@ -39,11 +40,16 @@ impl Default for ThermalGraphPanelComponent {
 
 impl ThermalGraphPanelComponent {
     pub fn new() -> Self {
+        Self::with_preferred_sensor(None)
+    }
+
+    pub(super) fn with_preferred_sensor(preferred_sensor: Option<String>) -> Self {
         Self {
             style: GraphStyle::default(),
             fan_rpm_series: HistoryGraph::new(FAN_SCALE_FLOOR_RPM, FAN_SCALE_STEP_RPM),
             temperatures: Vec::new(),
             selected: None,
+            preferred_sensor,
         }
     }
 
@@ -59,7 +65,8 @@ impl ThermalGraphPanelComponent {
         self.selected
     }
 
-    pub(super) fn cycle_temperature(&mut self, forward: bool) {
+    pub(super) fn cycle_temperature(&mut self, forward: bool) -> Option<&str> {
+        let previous = self.selected;
         let mut available = self
             .temperatures
             .iter()
@@ -77,6 +84,13 @@ impl ThermalGraphPanelComponent {
                 .find(|&index| self.selected.is_none_or(|selected| index < selected))
                 .or_else(|| available.next_back())
         };
+        if self.selected == previous {
+            return None;
+        }
+
+        let index = self.selected?;
+        self.preferred_sensor = None;
+        Some(&self.temperatures[index].name)
     }
 
     pub(super) fn record_sample(&mut self, info: &FrameworkInfo) {
@@ -119,6 +133,17 @@ impl ThermalGraphPanelComponent {
             series
                 .history
                 .push(series.reading.map(|temp| temp.max(0) as u32));
+        }
+
+        if let Some(name) = &self.preferred_sensor {
+            if let Some(index) = self
+                .temperatures
+                .iter()
+                .position(|series| series.present && &series.name == name)
+            {
+                self.selected = Some(index);
+                self.preferred_sensor = None;
+            }
         }
 
         if self
@@ -193,5 +218,38 @@ mod tests {
 
         graph.cycle_temperature(true);
         assert_eq!(graph.selected(), Some(1));
+    }
+
+    #[test]
+    fn restores_saved_sensor_by_name_when_it_becomes_available() {
+        let config: crate::config::Config =
+            toml::from_str("theme = \"default\"\nthermal_sensor = \"Battery\"").unwrap();
+        let mut graph = ThermalGraphPanelComponent::with_preferred_sensor(config.thermal_sensor);
+        let mut info = FrameworkInfo {
+            temp_sensors: vec![
+                TempSensorInfo {
+                    name: "CPU".into(),
+                    temp_celsius: Some(50),
+                    raw_value: 123,
+                },
+                TempSensorInfo {
+                    name: "Battery".into(),
+                    temp_celsius: None,
+                    raw_value: TEMP_NOT_PRESENT,
+                },
+            ],
+            ..FrameworkInfo::default()
+        };
+
+        graph.record_sample(&info);
+        assert_eq!(graph.selected(), Some(0));
+
+        info.temp_sensors[1].raw_value = 113;
+        info.temp_sensors[1].temp_celsius = Some(40);
+        info.temp_sensors.reverse();
+        graph.record_sample(&info);
+
+        assert_eq!(graph.selected(), Some(1));
+        assert_eq!(graph.cycle_temperature(true), Some("CPU"));
     }
 }

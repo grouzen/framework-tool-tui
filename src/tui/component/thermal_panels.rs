@@ -36,8 +36,12 @@ impl Default for ThermalPanelsComponent {
 
 impl ThermalPanelsComponent {
     pub fn new() -> Self {
+        Self::with_preferred_sensor(None)
+    }
+
+    pub(super) fn with_preferred_sensor(sensor: Option<String>) -> Self {
         Self {
-            graph_panel: ThermalGraphPanelComponent::new(),
+            graph_panel: ThermalGraphPanelComponent::with_preferred_sensor(sensor),
             thermal_panel: ThermalPanelComponent::default(),
         }
     }
@@ -55,16 +59,19 @@ impl Component for ThermalPanelsComponent {
     }
 
     fn handle_input(&mut self, event: Event) -> Option<AppEvent> {
-        if let Event::Key(key) = event {
-            if self.thermal_panel.0.is_selected() && key.kind == KeyEventKind::Press {
-                match key.code {
-                    KeyCode::Up => self.graph_panel.cycle_temperature(false),
-                    KeyCode::Down => self.graph_panel.cycle_temperature(true),
-                    _ => {}
-                }
-            }
+        let Event::Key(key) = event else { return None };
+        if !self.thermal_panel.0.is_selected() || key.kind != KeyEventKind::Press {
+            return None;
         }
-        None
+
+        let forward = match key.code {
+            KeyCode::Up => false,
+            KeyCode::Down => true,
+            _ => return None,
+        };
+        self.graph_panel
+            .cycle_temperature(forward)
+            .map(|name| AppEvent::SelectThermalSensor(name.to_owned()))
     }
 
     fn record_sample(&mut self, info: &FrameworkInfo) {

@@ -10,6 +10,8 @@ pub struct Config {
     pub theme: ThemeVariant,
     #[serde(default)]
     pub graph_style: GraphStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal_sensor: Option<String>,
     #[serde(default = "default_tick_interval")]
     pub tick_interval_ms: u64,
 }
@@ -23,6 +25,7 @@ impl Default for Config {
         Self {
             theme: ThemeVariant::Default,
             graph_style: GraphStyle::default(),
+            thermal_sensor: None,
             tick_interval_ms: 1000,
         }
     }

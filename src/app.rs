@@ -27,6 +27,7 @@ pub enum AppEvent {
     SetFingerprintBrightness(u8),
     SetKeyboardBrightness(u8),
     SetTickInterval(u64),
+    SelectThermalSensor(String),
 }
 
 impl App {
@@ -110,6 +111,7 @@ impl App {
                 self.framework.set_kb_brightness(percentage);
                 self.info.kb_brightness_percentage = Some(percentage);
             }
+            AppEvent::SelectThermalSensor(name) => self.tui.save_thermal_sensor(name),
             AppEvent::SetTickInterval(interval_ms) => {
                 self.tui.set_tick_interval(interval_ms)?;
                 event_loop.set_tick_interval(Duration::from_millis(interval_ms));

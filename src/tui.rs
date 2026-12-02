@@ -45,7 +45,8 @@ impl Tui {
     ) -> color_eyre::Result<Self> {
         let theme = Theme::from_variant(config.theme);
 
-        let mut main = MainComponent::new(fingerprint, info);
+        let mut main =
+            MainComponent::with_thermal_sensor(fingerprint, info, config.thermal_sensor.clone());
         main.record_sample(info);
         main.set_graph_style(config.graph_style);
 
@@ -101,6 +102,13 @@ impl Tui {
     fn decrease_tick_interval(&self) -> Option<AppEvent> {
         let new_interval = self.tick_interval_ms().saturating_sub(100).max(100);
         (new_interval != self.tick_interval_ms()).then_some(AppEvent::SetTickInterval(new_interval))
+    }
+
+    pub(crate) fn save_thermal_sensor(&mut self, name: String) {
+        self.config.thermal_sensor = Some(name);
+        if let Err(error) = self.config.save() {
+            self.set_error(format!("Failed to save thermal sensor: {error}"));
+        }
     }
 
     fn cycle_graph_style(&mut self) {

@@ -2,7 +2,7 @@ use ratatui::{
     crossterm::event::{Event, KeyCode, KeyEventKind},
     layout::{Constraint, Layout, Rect},
     style::Style,
-    widgets::{Block, BorderType, Borders},
+    widgets::{Block, BorderType, Borders, Padding},
     Frame,
 };
 
@@ -18,6 +18,10 @@ use crate::{
         theme::Theme,
     },
 };
+
+// The previous horizontal split gave the graph 60% of the width and capped Thermal at 30 columns.
+const PANEL_WIDTH_PERCENT: u32 = 40;
+const PANEL_MAX_COLUMNS: u32 = 30;
 
 pub struct ThermalPanelsComponent {
     graph_panel: ThermalGraphPanelComponent,
@@ -71,15 +75,18 @@ impl Component for ThermalPanelsComponent {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
+            .padding(Padding::right(1))
             .border_style(Style::default().fg(theme.border))
             .style(Style::default().bg(theme.background));
 
         let inner_area = block.inner(area);
         frame.render_widget(block, area);
 
-        // Place the graph to the left of the thermal readings.
+        let panel_width = ((u32::from(inner_area.width) * PANEL_WIDTH_PERCENT) / 100)
+            .min(PANEL_MAX_COLUMNS) as u16;
         let [graph_area, thermal_panel_area] =
-            Layout::horizontal([Constraint::Percentage(60), Constraint::Max(30)]).areas(inner_area);
+            Layout::horizontal([Constraint::Fill(1), Constraint::Length(panel_width)])
+                .areas(inner_area);
 
         self.graph_panel.render(frame, graph_area, theme);
 

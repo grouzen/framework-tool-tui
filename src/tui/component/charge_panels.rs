@@ -2,7 +2,7 @@ use ratatui::{
     crossterm::event::Event,
     layout::{Constraint, Layout, Rect},
     style::Style,
-    widgets::{Block, BorderType, Borders},
+    widgets::{Block, BorderType, Borders, Padding},
     Frame,
 };
 
@@ -18,6 +18,10 @@ use crate::{
         theme::Theme,
     },
 };
+
+// The previous horizontal split gave the graph half the width and capped Charge at 55 columns.
+const PANEL_WIDTH_PERCENT: u32 = 50;
+const PANEL_MAX_COLUMNS: u32 = 55;
 
 pub struct ChargePanelsComponent {
     graph_panel: ChargeGraphPanelComponent,
@@ -57,15 +61,18 @@ impl Component for ChargePanelsComponent {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
+            .padding(Padding::right(1))
             .border_style(Style::default().fg(theme.border))
             .style(Style::default().bg(theme.background));
 
         let inner_area = block.inner(area);
         frame.render_widget(block, area);
 
-        // Split horizontally: graph on left (fill), charge panel on right (fixed width)
+        let panel_width = ((u32::from(inner_area.width) * PANEL_WIDTH_PERCENT) / 100)
+            .min(PANEL_MAX_COLUMNS) as u16;
         let [graph_area, charge_panel_area] =
-            Layout::horizontal([Constraint::Percentage(50), Constraint::Max(55)]).areas(inner_area);
+            Layout::horizontal([Constraint::Fill(1), Constraint::Length(panel_width)])
+                .areas(inner_area);
 
         // Render graph panel on the left
         self.graph_panel.render(frame, graph_area, theme, info);

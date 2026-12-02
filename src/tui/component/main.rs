@@ -22,7 +22,6 @@ use crate::{
 pub struct MainComponent {
     privacy_panel: PrivacyPanelComponent,
     smbios_panel: SmbiosPanelComponent,
-    thermal_panels: ThermalPanelsComponent,
     pd_ports_panel: PdPortsPanelComponent,
     adjustable_panels: Vec<Box<dyn AdjustableComponent>>,
     selected_panel: Option<usize>,
@@ -41,10 +40,11 @@ impl MainComponent {
             adjustable_panels.push(brightness_panel);
         }
 
+        adjustable_panels.push(Box::new(ThermalPanelsComponent::new()));
+
         Self {
             privacy_panel: PrivacyPanelComponent,
             smbios_panel: SmbiosPanelComponent,
-            thermal_panels: ThermalPanelsComponent::new(),
             pd_ports_panel: PdPortsPanelComponent::new(),
             adjustable_panels,
             selected_panel: None,
@@ -99,8 +99,9 @@ impl MainComponent {
 
 impl Component for MainComponent {
     fn record_sample(&mut self, info: &FrameworkInfo) {
-        self.adjustable_panels[0].record_sample(info);
-        self.thermal_panels.record_sample(info);
+        for panel in &mut self.adjustable_panels {
+            panel.record_sample(info);
+        }
     }
 
     fn handle_input(&mut self, event: Event) -> Option<crate::app::AppEvent> {
@@ -135,8 +136,9 @@ impl Component for MainComponent {
         self.adjustable_panels[0].render(frame, charge_panels_area, theme, info);
 
         // Thermal panels (bottom left area)
-        self.thermal_panels
-            .render(frame, thermal_panels_area, theme, info);
+        if let Some(thermal_panels) = self.adjustable_panels.last_mut() {
+            thermal_panels.render(frame, thermal_panels_area, theme, info);
+        }
 
         // PD Ports panel (bottom right area)
         self.pd_ports_panel
@@ -144,12 +146,12 @@ impl Component for MainComponent {
 
         // Split right panels area vertically
         // Show brightness panel only on supported platforms
-        if Self::is_brightness_supported(info) {
+        if let [_, brightness_panel, _] = self.adjustable_panels.as_mut_slice() {
             let [brightness_panel_area, privacy_and_smbios_panels_area] =
                 Layout::vertical([Constraint::Max(7), Constraint::Max(8)]).areas(top_right_area);
 
             // Brightness panel (top of right_area)
-            self.adjustable_panels[1].render(frame, brightness_panel_area, theme, info);
+            brightness_panel.render(frame, brightness_panel_area, theme, info);
 
             // Privacy and SMBIOS panels
             self.render_privacy_and_smbios_panels(

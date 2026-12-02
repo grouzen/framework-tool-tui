@@ -35,6 +35,7 @@ pub trait AdjustableComponent: Component {
     fn panel(&mut self) -> &mut AdjustablePanel;
 }
 
+#[derive(Default)]
 pub struct AdjustablePanel {
     selected: bool,
     controls: Vec<AdjustableControl>,

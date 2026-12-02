@@ -5,12 +5,13 @@ use ratatui::{
     Frame,
 };
 
-use crate::{
-    framework::info::{FrameworkInfo, TempSensorInfo},
-    tui::{component::Component, theme::Theme},
-};
+use crate::{framework::info::FrameworkInfo, tui::theme::Theme};
 
-pub struct ThermalPanelComponent;
+use super::thermal_graph_panel::{TemperatureSeries, ThermalGraphPanelComponent};
+use super::AdjustablePanel;
+
+#[derive(Default)]
+pub struct ThermalPanelComponent(pub(super) AdjustablePanel);
 
 impl ThermalPanelComponent {
     fn render_fan_speed(
@@ -39,26 +40,39 @@ impl ThermalPanelComponent {
         key_area: Rect,
         value_area: Rect,
         theme: &Theme,
-        sensor: &TempSensorInfo,
+        sensor: &TemperatureSeries,
+        selected: bool,
     ) {
-        let temp_text = match sensor.temp_celsius {
+        let temp_text = match sensor.reading {
             Some(temp) => format!("{} °C", temp),
             None => "N/A".to_string(),
         };
 
-        frame.render_widget(Paragraph::new(format!("▲ {}", sensor.name)), key_area);
+        frame.render_widget(
+            Paragraph::new(format!(
+                "{} {}",
+                if selected { "▲" } else { " " },
+                sensor.name
+            )),
+            key_area,
+        );
         frame.render_widget(
             Paragraph::new(temp_text).style(Style::default().fg(theme.informative_text)),
             value_area,
         );
     }
-}
 
-impl Component for ThermalPanelComponent {
-    fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, info: &FrameworkInfo) {
-        let sensor_count = info.temp_sensors.len();
-        // 1 row for fan speed + 1 row per temp sensor + 2 for vertical margin
-        let panel_height = 1 + sensor_count + 2;
+    pub(super) fn render(
+        &self,
+        frame: &mut Frame,
+        area: Rect,
+        theme: &Theme,
+        info: &FrameworkInfo,
+        graph: &ThermalGraphPanelComponent,
+    ) {
+        let sensor_count = graph.temperatures().len();
+        // Fan row, temperature rows, borders, and optional padding.
+        let panel_height = 1 + sensor_count + 4;
 
         let [area] = Layout::vertical([Constraint::Max(panel_height as u16)])
             .flex(Flex::Center)
@@ -68,25 +82,28 @@ impl Component for ThermalPanelComponent {
             .title(" Thermal ")
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(theme.border));
+            .border_style(self.0.borders_style(theme));
 
+        let inner = block.inner(area);
+        let padding = u16::from(usize::from(inner.height) >= sensor_count + 3);
         let [keys_area, values_area] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)])
-                .vertical_margin(1)
-                .areas(block.inner(area));
+                .vertical_margin(padding)
+                .areas(inner);
 
-        let keys_block = Block::default().borders(Borders::NONE);
-        let values_block = Block::default().borders(Borders::NONE);
-
-        // Create constraints: 1 for fan speed + 1 for each temp sensor
-        let vertical_constraints = vec![Constraint::Length(1); info.temp_sensors.len() + 1];
+        let visible_sensors = usize::from(keys_area.height.saturating_sub(1)).min(sensor_count);
+        let first_sensor = graph
+            .selected()
+            .map_or(0, |selected| (selected + 1).saturating_sub(visible_sensors))
+            .min(sensor_count - visible_sensors);
+        let vertical_constraints = vec![Constraint::Length(1); visible_sensors + 1];
 
         let key_areas = Layout::vertical(&vertical_constraints)
             .horizontal_margin(1)
-            .split(keys_block.inner(keys_area));
+            .split(keys_area);
         let value_areas = Layout::vertical(&vertical_constraints)
             .horizontal_margin(1)
-            .split(values_block.inner(values_area));
+            .split(values_area);
 
         // Render fan speed in the first row
         if let (Some(&key_area), Some(&value_area)) = (key_areas.first(), value_areas.first()) {
@@ -94,11 +111,21 @@ impl Component for ThermalPanelComponent {
         }
 
         // Render each temp sensor in subsequent rows
-        for (i, sensor) in info.temp_sensors.iter().enumerate() {
+        for (i, sensor) in graph.temperatures()[first_sensor..first_sensor + visible_sensors]
+            .iter()
+            .enumerate()
+        {
             if let (Some(&key_area), Some(&value_area)) =
                 (key_areas.get(i + 1), value_areas.get(i + 1))
             {
-                self.render_temp_sensor(frame, key_area, value_area, theme, sensor);
+                self.render_temp_sensor(
+                    frame,
+                    key_area,
+                    value_area,
+                    theme,
+                    sensor,
+                    graph.selected() == Some(first_sensor + i),
+                );
             }
         }
 

@@ -1,4 +1,5 @@
 use ratatui::{
+    crossterm::event::{Event, KeyCode, KeyEventKind},
     layout::{Constraint, Layout, Rect},
     style::Style,
     widgets::{Block, BorderType, Borders},
@@ -6,11 +7,12 @@ use ratatui::{
 };
 
 use crate::{
+    app::AppEvent,
     framework::info::FrameworkInfo,
     tui::{
         component::{
             thermal_graph_panel::ThermalGraphPanelComponent, thermal_panel::ThermalPanelComponent,
-            Component,
+            AdjustableComponent, AdjustablePanel, Component,
         },
         theme::Theme,
     },
@@ -31,12 +33,31 @@ impl ThermalPanelsComponent {
     pub fn new() -> Self {
         Self {
             graph_panel: ThermalGraphPanelComponent::new(),
-            thermal_panel: ThermalPanelComponent,
+            thermal_panel: ThermalPanelComponent::default(),
         }
     }
 }
 
+impl AdjustableComponent for ThermalPanelsComponent {
+    fn panel(&mut self) -> &mut AdjustablePanel {
+        &mut self.thermal_panel.0
+    }
+}
+
 impl Component for ThermalPanelsComponent {
+    fn handle_input(&mut self, event: Event) -> Option<AppEvent> {
+        if let Event::Key(key) = event {
+            if self.thermal_panel.0.is_selected() && key.kind == KeyEventKind::Press {
+                match key.code {
+                    KeyCode::Up => self.graph_panel.cycle_temperature(false),
+                    KeyCode::Down => self.graph_panel.cycle_temperature(true),
+                    _ => {}
+                }
+            }
+        }
+        None
+    }
+
     fn record_sample(&mut self, info: &FrameworkInfo) {
         self.graph_panel.record_sample(info);
     }
@@ -51,15 +72,13 @@ impl Component for ThermalPanelsComponent {
         let inner_area = block.inner(area);
         frame.render_widget(block, area);
 
-        // Split vertically: graph on top (filling space), info panel on bottom (fixed height)
+        // Place the graph to the left of the thermal readings.
         let [graph_area, thermal_panel_area] =
             Layout::horizontal([Constraint::Percentage(60), Constraint::Max(30)]).areas(inner_area);
 
-        // Render graph panel on top
-        self.graph_panel.render(frame, graph_area, theme, info);
+        self.graph_panel.render(frame, graph_area, theme);
 
-        // Render thermal info panel on bottom
         self.thermal_panel
-            .render(frame, thermal_panel_area, theme, info);
+            .render(frame, thermal_panel_area, theme, info, &self.graph_panel);
     }
 }

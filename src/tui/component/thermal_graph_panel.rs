@@ -38,7 +38,7 @@ impl ThermalGraphPanelComponent {
             .and_then(|rpms| rpms.first())
             .map(|&r| r as f32)
             .unwrap_or(0.0);
-        
+
         self.fan_rpm_series.push(rpm);
     }
 }
@@ -57,10 +57,8 @@ impl Component for ThermalGraphPanelComponent {
 
         frame.render_widget(block, area);
 
-        let gradient = ColorGradient::two_point(
-            theme.thermal_graph_light,
-            theme.thermal_graph_dark,
-        );
+        let gradient =
+            ColorGradient::two_point(theme.thermal_graph_light, theme.thermal_graph_dark);
 
         // Render FAN RPM graph with fixed range
         let fan_graph = Graph::new(&self.fan_rpm_series)

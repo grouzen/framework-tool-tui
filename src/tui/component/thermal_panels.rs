@@ -9,8 +9,7 @@ use crate::{
     framework::info::FrameworkInfo,
     tui::{
         component::{
-            thermal_graph_panel::ThermalGraphPanelComponent,
-            thermal_panel::ThermalPanelComponent,
+            thermal_graph_panel::ThermalGraphPanelComponent, thermal_panel::ThermalPanelComponent,
             Component,
         },
         theme::Theme,

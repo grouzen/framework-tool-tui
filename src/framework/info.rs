@@ -334,7 +334,7 @@ pub fn temp_sensors_info(
 
     match platform {
         Some(Platform::IntelGen11) | Some(Platform::IntelGen12) | Some(Platform::IntelGen13) => {
-            if let Some(&t) = temps.get(0) {
+            if let Some(&t) = temps.first() {
                 sensors.push(TempSensorInfo::new("F75303_Local", t));
             }
             if let Some(&t) = temps.get(1) {
@@ -360,7 +360,7 @@ pub fn temp_sensors_info(
         }
 
         Some(Platform::IntelCoreUltra1) => {
-            if let Some(&t) = temps.get(0) {
+            if let Some(&t) = temps.first() {
                 sensors.push(TempSensorInfo::new("F75303_Local", t));
             }
             if let Some(&t) = temps.get(1) {
@@ -378,7 +378,7 @@ pub fn temp_sensors_info(
         }
 
         Some(Platform::Framework12IntelGen13) => {
-            if let Some(&t) = temps.get(0) {
+            if let Some(&t) = temps.first() {
                 sensors.push(TempSensorInfo::new("F75303_CPU", t));
             }
             if let Some(&t) = temps.get(1) {
@@ -403,7 +403,7 @@ pub fn temp_sensors_info(
             | Platform::Framework13AmdAi300
             | Platform::Framework16Amd7080,
         ) => {
-            if let Some(&t) = temps.get(0) {
+            if let Some(&t) = temps.first() {
                 sensors.push(TempSensorInfo::new("F75303_Local", t));
             }
             if let Some(&t) = temps.get(1) {
@@ -432,7 +432,7 @@ pub fn temp_sensors_info(
         }
 
         Some(Platform::FrameworkDesktopAmdAiMax300) => {
-            if let Some(&t) = temps.get(0) {
+            if let Some(&t) = temps.first() {
                 sensors.push(TempSensorInfo::new("F75303_APU", t));
             }
             if let Some(&t) = temps.get(1) {

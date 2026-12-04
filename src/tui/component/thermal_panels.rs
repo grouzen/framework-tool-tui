@@ -64,21 +64,24 @@ impl Component for ThermalPanelsComponent {
             return None;
         }
 
-        let forward = match key.code {
-            KeyCode::Up => false,
-            KeyCode::Down => true,
-            _ => return None,
-        };
-        self.graph_panel
-            .cycle_temperature(forward)
-            .map(|name| AppEvent::SelectThermalSensor(name.to_owned()))
+        match key.code {
+            KeyCode::Left | KeyCode::Right => {
+                self.graph_panel.cycle_fan(key.code == KeyCode::Right);
+                None
+            }
+            KeyCode::Up | KeyCode::Down => self
+                .graph_panel
+                .cycle_temperature(key.code == KeyCode::Down)
+                .map(|name| AppEvent::SelectThermalSensor(name.to_owned())),
+            _ => None,
+        }
     }
 
     fn record_sample(&mut self, info: &FrameworkInfo) {
         self.graph_panel.record_sample(info);
     }
 
-    fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, info: &FrameworkInfo) {
+    fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, _info: &FrameworkInfo) {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
@@ -98,6 +101,6 @@ impl Component for ThermalPanelsComponent {
         self.graph_panel.render(frame, graph_area, theme);
 
         self.thermal_panel
-            .render(frame, thermal_panel_area, theme, info, &self.graph_panel);
+            .render(frame, thermal_panel_area, theme, &self.graph_panel);
     }
 }

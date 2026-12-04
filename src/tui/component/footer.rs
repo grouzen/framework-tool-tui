@@ -11,7 +11,12 @@ use crate::{
     tui::{component::Component, theme::Theme},
 };
 
-pub struct FooterComponent;
+const THERMAL_HELP: &str = "[Tab] Switch panels [↑/↓] Select sensor [←/→] Select fan [Enter] Edit/Apply [Esc] Cancel [g] Graph style [q] Quit";
+
+#[derive(Default)]
+pub struct FooterComponent {
+    pub(in crate::tui) thermal_focused: bool,
+}
 
 impl Component for FooterComponent {
     fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, _info: &FrameworkInfo) {
@@ -26,8 +31,13 @@ impl Component for FooterComponent {
                 .horizontal_margin(1)
                 .areas(block.inner(area));
 
+        let help = if self.thermal_focused {
+            THERMAL_HELP
+        } else {
+            FOOTER_HELP
+        };
         frame.render_widget(
-            Paragraph::new(FOOTER_HELP).style(Style::default().fg(theme.indication_ok)),
+            Paragraph::new(help).style(Style::default().fg(theme.indication_ok)),
             help_area,
         );
         frame.render_widget(

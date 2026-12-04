@@ -62,6 +62,10 @@ impl MainComponent {
         }
     }
 
+    pub(in crate::tui) fn thermal_is_focused(&self) -> bool {
+        self.selected_panel == Some(self.adjustable_panels.len() - 1)
+    }
+
     fn switch_panels(&mut self) {
         let len = self.adjustable_panels.len();
 

@@ -53,7 +53,7 @@ impl Tui {
         Ok(Self {
             title: TitleComponent::new(theme.variant),
             main,
-            footer: FooterComponent,
+            footer: FooterComponent::default(),
             theme,
             error_message: None,
             config,
@@ -186,6 +186,7 @@ impl Tui {
             self.main.render(frame, main_area, &self.theme, info);
 
             // Footer
+            self.footer.thermal_focused = self.main.thermal_is_focused();
             self.footer.render(frame, footer_area, &self.theme, info);
 
             // Error popup if error is set

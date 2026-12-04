@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ratatui::{
     crossterm::event::{Event, KeyCode, KeyEventKind},
-    layout::{Constraint, Layout, Rect},
+    layout::{Constraint, Flex, Layout, Rect},
     Frame,
 };
 
@@ -10,10 +10,12 @@ use crate::{
     framework::{fingerprint::Fingerprint, info::FrameworkInfo},
     tui::{
         component::{
-            brightness_panel::BrightnessPanelComponent, charge_panel::ChargePanelComponent,
+            brightness_panel::BrightnessPanelComponent, charge_panels::ChargePanelsComponent,
             pd_ports_panel::PdPortsPanelComponent, privacy_panel::PrivacyPanelComponent,
-            smbios_panel::SmbiosPanelComponent, AdjustableComponent, Component,
+            smbios_panel::SmbiosPanelComponent, thermal_panels::ThermalPanelsComponent,
+            AdjustableComponent, Component,
         },
+        graph_style::GraphStyle,
         theme::Theme,
     },
 };
@@ -28,10 +30,18 @@ pub struct MainComponent {
 
 impl MainComponent {
     pub fn new(finterprint: Arc<Fingerprint>, info: &FrameworkInfo) -> Self {
-        let mut adjustable_panels: Vec<Box<dyn AdjustableComponent>> = Vec::new();
-        let charge_panel = Box::new(ChargePanelComponent::new());
+        Self::with_thermal_sensor(finterprint, info, None)
+    }
 
-        adjustable_panels.push(charge_panel);
+    pub(in crate::tui) fn with_thermal_sensor(
+        finterprint: Arc<Fingerprint>,
+        info: &FrameworkInfo,
+        thermal_sensor: Option<String>,
+    ) -> Self {
+        let mut adjustable_panels: Vec<Box<dyn AdjustableComponent>> = Vec::new();
+        let charge_panels = Box::new(ChargePanelsComponent::new());
+
+        adjustable_panels.push(charge_panels);
 
         if Self::is_brightness_supported(info) {
             let brightness_panel = Box::new(BrightnessPanelComponent::new(finterprint));
@@ -39,12 +49,26 @@ impl MainComponent {
             adjustable_panels.push(brightness_panel);
         }
 
+        adjustable_panels.push(Box::new(ThermalPanelsComponent::with_preferred_sensor(
+            thermal_sensor,
+        )));
+
         Self {
             privacy_panel: PrivacyPanelComponent,
             smbios_panel: SmbiosPanelComponent,
             pd_ports_panel: PdPortsPanelComponent::new(),
             adjustable_panels,
             selected_panel: None,
+        }
+    }
+
+    pub(in crate::tui) fn panel_focus(&self) -> super::footer::PanelFocus {
+        use super::footer::PanelFocus;
+
+        match self.selected_panel {
+            None => PanelFocus::None,
+            Some(index) if index + 1 == self.adjustable_panels.len() => PanelFocus::Thermal,
+            Some(_) => PanelFocus::Adjustable,
         }
     }
 
@@ -95,6 +119,18 @@ impl MainComponent {
 }
 
 impl Component for MainComponent {
+    fn set_graph_style(&mut self, style: GraphStyle) {
+        for panel in &mut self.adjustable_panels {
+            panel.set_graph_style(style);
+        }
+    }
+
+    fn record_sample(&mut self, info: &FrameworkInfo) {
+        for panel in &mut self.adjustable_panels {
+            panel.record_sample(info);
+        }
+    }
+
     fn handle_input(&mut self, event: Event) -> Option<crate::app::AppEvent> {
         if let Event::Key(key) = &event {
             if key.kind == KeyEventKind::Press && key.code == KeyCode::Tab {
@@ -108,21 +144,41 @@ impl Component for MainComponent {
     }
 
     fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, info: &FrameworkInfo) {
-        let [top_area, pd_ports_panel_area] =
-            Layout::vertical([Constraint::Max(15), Constraint::Min(0)]).areas(area);
-        let [charge_panel_area, top_right_area] =
-            Layout::horizontal([Constraint::Min(0), Constraint::Min(0)]).areas(top_area);
+        let [top_area, bottom_area] =
+            Layout::vertical([Constraint::Min(17), Constraint::Min(0)]).areas(area);
 
-        // Charge panel
-        self.adjustable_panels[0].render(frame, charge_panel_area, theme, info);
+        let [charge_panels_area, top_right_area] =
+            Layout::horizontal([Constraint::Percentage(60), Constraint::Percentage(40)])
+                .areas(top_area);
+        let [top_right_area] = Layout::vertical([Constraint::Max(15)])
+            .flex(Flex::Center)
+            .areas(top_right_area);
 
+        // Split bottom area: thermal panels (40%) | PD ports (60%)
+        let [thermal_panels_area, pd_ports_panel_area] =
+            Layout::horizontal([Constraint::Percentage(40), Constraint::Percentage(60)])
+                .areas(bottom_area);
+
+        // Render charge panels (graph + charge panel) in the top left area
+        self.adjustable_panels[0].render(frame, charge_panels_area, theme, info);
+
+        // Thermal panels (bottom left area)
+        if let Some(thermal_panels) = self.adjustable_panels.last_mut() {
+            thermal_panels.render(frame, thermal_panels_area, theme, info);
+        }
+
+        // PD Ports panel (bottom right area)
+        self.pd_ports_panel
+            .render(frame, pd_ports_panel_area, theme, info);
+
+        // Split right panels area vertically
         // Show brightness panel only on supported platforms
-        if Self::is_brightness_supported(info) {
+        if let [_, brightness_panel, _] = self.adjustable_panels.as_mut_slice() {
             let [brightness_panel_area, privacy_and_smbios_panels_area] =
-                Layout::vertical([Constraint::Min(7), Constraint::Min(7)]).areas(top_right_area);
+                Layout::vertical([Constraint::Max(7), Constraint::Max(8)]).areas(top_right_area);
 
             // Brightness panel (top of right_area)
-            self.adjustable_panels[1].render(frame, brightness_panel_area, theme, info);
+            brightness_panel.render(frame, brightness_panel_area, theme, info);
 
             // Privacy and SMBIOS panels
             self.render_privacy_and_smbios_panels(
@@ -135,9 +191,5 @@ impl Component for MainComponent {
             // Privacy and SMBIOS panels
             self.render_privacy_and_smbios_panels(frame, top_right_area, theme, info);
         }
-
-        // PD Ports panel (bottom of right_area)
-        self.pd_ports_panel
-            .render(frame, pd_ports_panel_area, theme, info);
     }
 }

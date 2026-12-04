@@ -1,21 +1,38 @@
 pub mod pd_ports_panel;
-use ratatui::{crossterm::event::Event, layout::Rect, prelude::*, Frame};
+use ratatui::{crossterm::event::Event, layout::Rect, prelude::*, widgets::BorderType, Frame};
 
 use crate::{
     app::AppEvent,
     framework::info::FrameworkInfo,
-    tui::{control::AdjustableControl, theme::Theme},
+    tui::{control::AdjustableControl, graph_style::GraphStyle, theme::Theme},
 };
 
 pub mod brightness_panel;
+pub mod charge_graph_panel;
 pub mod charge_panel;
+pub mod charge_panels;
 pub mod footer;
+mod history_graph;
 pub mod main;
 pub mod privacy_panel;
 pub mod smbios_panel;
+pub mod thermal_graph_panel;
+pub mod thermal_panel;
+pub mod thermal_panels;
 pub mod title;
 
+fn hotkey_style(theme: &Theme) -> Style {
+    Style::default()
+        .bg(theme.highlighted_text)
+        .fg(theme.bar_background)
+        .bold()
+}
+
 pub trait Component {
+    fn set_graph_style(&mut self, _style: GraphStyle) {}
+
+    fn record_sample(&mut self, _info: &FrameworkInfo) {}
+
     fn handle_input(&mut self, _event: Event) -> Option<AppEvent> {
         None
     }
@@ -27,6 +44,7 @@ pub trait AdjustableComponent: Component {
     fn panel(&mut self) -> &mut AdjustablePanel;
 }
 
+#[derive(Default)]
 pub struct AdjustablePanel {
     selected: bool,
     controls: Vec<AdjustableControl>,
@@ -106,6 +124,14 @@ impl AdjustablePanel {
             selected
         } else {
             default
+        }
+    }
+
+    fn border_type(&self) -> BorderType {
+        if self.is_selected() {
+            BorderType::Thick
+        } else {
+            BorderType::Rounded
         }
     }
 

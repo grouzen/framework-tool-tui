@@ -3,11 +3,15 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::tui::theme::ThemeVariant;
+use crate::tui::{graph_style::GraphStyle, theme::ThemeVariant};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub theme: ThemeVariant,
+    #[serde(default)]
+    pub graph_style: GraphStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal_sensor: Option<String>,
     #[serde(default = "default_tick_interval")]
     pub tick_interval_ms: u64,
 }
@@ -20,6 +24,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             theme: ThemeVariant::Default,
+            graph_style: GraphStyle::default(),
+            thermal_sensor: None,
             tick_interval_ms: 1000,
         }
     }

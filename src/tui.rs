@@ -186,7 +186,7 @@ impl Tui {
             self.main.render(frame, main_area, &self.theme, info);
 
             // Footer
-            self.footer.thermal_focused = self.main.thermal_is_focused();
+            self.footer.focus = self.main.panel_focus();
             self.footer.render(frame, footer_area, &self.theme, info);
 
             // Error popup if error is set

@@ -11,7 +11,6 @@ use crate::{
 };
 
 pub const APP_TITLE: &str = " Framework System ";
-pub const FOOTER_HELP: &str = "[Tab] Switch panels [↑/↓] Select [←/→] Adjust value [Enter] Edit/Apply [Esc] Cancel [g] Graph style [q] Quit";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub struct App {

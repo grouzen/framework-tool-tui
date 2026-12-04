@@ -21,6 +21,13 @@ pub mod thermal_panel;
 pub mod thermal_panels;
 pub mod title;
 
+fn hotkey_style(theme: &Theme) -> Style {
+    Style::default()
+        .bg(theme.highlighted_text)
+        .fg(theme.bar_background)
+        .bold()
+}
+
 pub trait Component {
     fn set_graph_style(&mut self, _style: GraphStyle) {}
 

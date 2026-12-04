@@ -62,8 +62,14 @@ impl MainComponent {
         }
     }
 
-    pub(in crate::tui) fn thermal_is_focused(&self) -> bool {
-        self.selected_panel == Some(self.adjustable_panels.len() - 1)
+    pub(in crate::tui) fn panel_focus(&self) -> super::footer::PanelFocus {
+        use super::footer::PanelFocus;
+
+        match self.selected_panel {
+            None => PanelFocus::None,
+            Some(index) if index + 1 == self.adjustable_panels.len() => PanelFocus::Thermal,
+            Some(_) => PanelFocus::Adjustable,
+        }
     }
 
     fn switch_panels(&mut self) {

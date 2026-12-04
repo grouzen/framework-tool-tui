@@ -10,7 +10,7 @@ use crate::{
     app::APP_TITLE,
     framework::info::FrameworkInfo,
     tui::{
-        component::Component,
+        component::{hotkey_style, Component},
         theme::{Theme, ThemeVariant},
     },
 };
@@ -53,7 +53,7 @@ impl Component for TitleComponent {
                 Constraint::Max(13),
                 Constraint::Min(18),
                 Constraint::Max(30),
-                Constraint::Max(12),
+                Constraint::Max(14),
             ])
             .spacing(1)
             .areas(block.inner(area));
@@ -116,20 +116,30 @@ impl Component for TitleComponent {
             );
         }
 
-        // Theme name
+        let key_style = hotkey_style(theme);
+        let control_style = Style::default().fg(theme.highlighted_text);
         if !self.theme_name.is_empty() {
+            let theme_control = Line::from(vec![
+                Span::styled(" ←b ", key_style),
+                Span::raw(format!(" {} ", self.theme_name)),
+                Span::styled(" n→ ", key_style),
+            ]);
             frame.render_widget(
-                Paragraph::new(format!("【←b {} n→】", self.theme_name))
-                    .style(Style::default().fg(theme.highlighted_text))
+                Paragraph::new(theme_control)
+                    .style(control_style)
                     .alignment(Alignment::Right),
                 theme_area,
             );
         }
 
-        // Tick interval
+        let interval_control = Line::from(vec![
+            Span::styled(" - ", key_style),
+            Span::raw(format!(" {}ms ", self.tick_interval_ms)),
+            Span::styled(" + ", key_style),
+        ]);
         frame.render_widget(
-            Paragraph::new(format!("- {:4}ms +", self.tick_interval_ms))
-                .style(Style::default().fg(theme.highlighted_text))
+            Paragraph::new(interval_control)
+                .style(control_style)
                 .alignment(Alignment::Right),
             tick_interval_area,
         );

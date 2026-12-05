@@ -39,7 +39,11 @@ impl HistoryGraph {
             self.samples.pop_front();
         }
         self.samples.push_back(sample);
+        self.update_scale(sample);
+    }
 
+    fn update_scale(&mut self, sample: Option<u32>) {
+        // Expand immediately, but wait for sustained low readings before shrinking.
         match sample {
             Some(value) if value > self.upper_bound => self.rescale(value),
             Some(value) if u64::from(value) * 2 < u64::from(self.upper_bound) => {
@@ -55,7 +59,9 @@ impl HistoryGraph {
 
     fn rescale(&mut self, peak: u32) {
         let step = u64::from(self.scale_step);
-        let rounded = (u64::from(peak) * 6).div_ceil(5 * step) * step;
+        // Add 20% headroom and round up to a multiple of the configured step.
+        let peak_with_headroom = (u64::from(peak) * 6).div_ceil(5);
+        let rounded = peak_with_headroom.div_ceil(step) * step;
         self.upper_bound = (rounded.min(u64::from(u32::MAX)) as u32).max(self.scale_floor);
         self.reset_low_samples();
     }
@@ -65,6 +71,7 @@ impl HistoryGraph {
         self.low_peak = 0;
     }
 
+    // The widget borrows the samples so styling a draw does not copy or alter history.
     pub fn bars(&self, color: Color) -> Bars<'_> {
         Bars {
             graph: self,
@@ -83,7 +90,7 @@ pub struct Bars<'a> {
 }
 
 impl Bars<'_> {
-    pub fn style(mut self, style: GraphStyle) -> Self {
+    pub fn set_style(mut self, style: GraphStyle) -> Self {
         self.style = style;
         self
     }
@@ -97,6 +104,7 @@ impl Bars<'_> {
     }
 
     fn draw_dot(&self, area: Rect, buf: &mut Buffer, x: u16, steps: u32) {
+        // Draw only the tip, with zero represented by a dot at the baseline.
         let tip = steps.saturating_sub(1);
         let row = (tip / STEPS_PER_CELL) as u16;
         let dot = (tip % STEPS_PER_CELL / 2) as usize;
@@ -111,6 +119,41 @@ impl Bars<'_> {
         self.mirrored = true;
         self
     }
+
+    fn sample_steps(&self, sample: u32, height: u16) -> u32 {
+        let upper_bound = u64::from(self.graph.upper_bound);
+        let max_steps = u64::from(height) * u64::from(STEPS_PER_CELL);
+        let scaled = u64::from(sample).min(upper_bound) * max_steps;
+        ((scaled + upper_bound / 2) / upper_bound) as u32
+    }
+
+    fn draw_filled_column(&self, area: Rect, buf: &mut Buffer, x: u16, mut steps: u32) {
+        let glyphs = match self.style {
+            GraphStyle::Blocks => BLOCKS_UP,
+            _ if self.mirrored => BRAILLE_DOWN,
+            _ => BRAILLE_UP,
+        };
+
+        for offset in 0..area.height {
+            if steps == 0 {
+                break;
+            }
+
+            let fill = steps.min(STEPS_PER_CELL);
+            if let Some(cell) = buf.cell_mut((x, self.row(area, offset))) {
+                if self.style == GraphStyle::Blocks && self.mirrored && fill < STEPS_PER_CELL {
+                    // A lower block in the background color leaves the filled top visible.
+                    let background = cell.bg;
+                    cell.set_symbol(glyphs[(STEPS_PER_CELL - fill) as usize])
+                        .set_fg(background)
+                        .set_bg(self.color);
+                } else {
+                    cell.set_symbol(glyphs[fill as usize]).set_fg(self.color);
+                }
+            }
+            steps -= fill;
+        }
+    }
 }
 
 impl Widget for Bars<'_> {
@@ -119,44 +162,18 @@ impl Widget for Bars<'_> {
             return;
         }
 
-        let glyphs = match self.style {
-            GraphStyle::Blocks => BLOCKS_UP,
-            _ if self.mirrored => BRAILLE_DOWN,
-            _ => BRAILLE_UP,
-        };
-        let max = u64::from(self.graph.upper_bound);
-        let max_steps = u32::from(area.height) * STEPS_PER_CELL;
-
         for (x, sample) in (area.left()..area.right())
             .rev()
             .zip(self.graph.samples.iter().rev())
         {
-            let Some(sample) = sample else { continue };
-            let scaled = u64::from((*sample).min(self.graph.upper_bound)) * u64::from(max_steps);
-            let mut steps = ((scaled + max / 2) / max) as u32;
-            if self.style == GraphStyle::Dots {
-                self.draw_dot(area, buf, x, steps);
-                continue;
-            }
-
-            for offset in 0..area.height {
-                if steps == 0 {
-                    break;
-                }
-
-                let fill = steps.min(STEPS_PER_CELL);
-                if let Some(cell) = buf.cell_mut((x, self.row(area, offset))) {
-                    if self.style == GraphStyle::Blocks && self.mirrored && fill < STEPS_PER_CELL {
-                        // A lower block in the background color leaves the filled top visible.
-                        let background = cell.bg;
-                        cell.set_symbol(glyphs[(STEPS_PER_CELL - fill) as usize])
-                            .set_fg(background)
-                            .set_bg(self.color);
-                    } else {
-                        cell.set_symbol(glyphs[fill as usize]).set_fg(self.color);
+            if let Some(sample) = sample {
+                let steps = self.sample_steps(*sample, area.height);
+                match self.style {
+                    GraphStyle::Dots => self.draw_dot(area, buf, x, steps),
+                    GraphStyle::Braille | GraphStyle::Blocks => {
+                        self.draw_filled_column(area, buf, x, steps);
                     }
                 }
-                steps -= fill;
             }
         }
     }
@@ -235,7 +252,7 @@ mod tests {
 
         graph
             .bars(Color::Red)
-            .style(GraphStyle::Dots)
+            .set_style(GraphStyle::Dots)
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 1)].symbol(), "⣀");
@@ -254,7 +271,7 @@ mod tests {
 
         graph
             .bars(Color::Red)
-            .style(GraphStyle::Blocks)
+            .set_style(GraphStyle::Blocks)
             .mirrored()
             .render(area, &mut buf);
 

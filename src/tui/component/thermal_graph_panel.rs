@@ -238,7 +238,7 @@ impl ThermalGraphPanelComponent {
                 self.fans[&selected]
                     .history
                     .bars(theme.thermal_graph_dark)
-                    .style(self.style),
+                    .set_style(self.style),
                 fan_area,
             );
         }
@@ -247,7 +247,7 @@ impl ThermalGraphPanelComponent {
                 self.temperatures[selected]
                     .history
                     .bars(theme.thermal_graph_light)
-                    .style(self.style)
+                    .set_style(self.style)
                     .mirrored(),
                 temp_area,
             );

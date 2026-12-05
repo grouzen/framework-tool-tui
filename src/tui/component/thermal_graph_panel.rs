@@ -29,7 +29,7 @@ pub struct TemperatureSeries {
     index: u8,
     pub name: String,
     pub reading: Option<u8>,
-    pub present: bool,
+    present: bool,
     history: HistoryGraph,
 }
 
@@ -38,7 +38,8 @@ pub struct ThermalGraphPanelComponent {
     fans: BTreeMap<usize, FanSeries>,
     selected_fan: Option<usize>,
     temperatures: Vec<TemperatureSeries>,
-    selected: Option<usize>,
+    selected_sensor: Option<usize>,
+    // Saved name to restore once the firmware reports that sensor.
     preferred_sensor: Option<String>,
 }
 
@@ -55,7 +56,7 @@ impl ThermalGraphPanelComponent {
             fans: BTreeMap::new(),
             selected_fan: None,
             temperatures: Vec::new(),
-            selected: None,
+            selected_sensor: None,
             preferred_sensor,
         }
     }
@@ -64,43 +65,53 @@ impl ThermalGraphPanelComponent {
         self.style = style;
     }
 
-    pub fn temperatures(&self) -> &[TemperatureSeries] {
-        &self.temperatures
-    }
-
-    pub fn selected(&self) -> Option<usize> {
-        self.selected
-    }
-
-    pub fn cycle_temperature(&mut self, forward: bool) -> Option<&str> {
-        let previous = self.selected;
-        let mut available = self
-            .temperatures
+    pub fn temperatures(&self) -> impl DoubleEndedIterator<Item = (usize, &TemperatureSeries)> {
+        self.temperatures
             .iter()
             .enumerate()
-            .filter_map(|(index, series)| series.present.then_some(index));
-        self.selected = if forward {
-            available
-                .clone()
-                .find(|&index| self.selected.is_none_or(|selected| index > selected))
-                .or_else(|| available.next())
-        } else {
-            available
-                .clone()
-                .rev()
-                .find(|&index| self.selected.is_none_or(|selected| index < selected))
-                .or_else(|| available.next_back())
-        };
-        if self.selected == previous {
+            .filter(|(_, sensor)| sensor.present)
+    }
+
+    pub fn selected_sensor(&self) -> Option<usize> {
+        self.selected_sensor
+    }
+
+    pub fn cycle_temperature_down(&mut self) -> Option<&str> {
+        let next = self
+            .temperatures()
+            .find(|(index, _)| {
+                self.selected_sensor
+                    .is_none_or(|selected| *index > selected)
+            })
+            .or_else(|| self.temperatures().next())
+            .map(|(index, _)| index);
+        self.select_temperature(next)
+    }
+
+    pub fn cycle_temperature_up(&mut self) -> Option<&str> {
+        let next = self
+            .temperatures()
+            .rfind(|(index, _)| {
+                self.selected_sensor
+                    .is_none_or(|selected| *index < selected)
+            })
+            .or_else(|| self.temperatures().next_back())
+            .map(|(index, _)| index);
+        self.select_temperature(next)
+    }
+
+    fn select_temperature(&mut self, next: Option<usize>) -> Option<&str> {
+        if self.selected_sensor == next {
             return None;
         }
 
-        let index = self.selected?;
+        self.selected_sensor = next;
+        let index = next?;
         self.preferred_sensor = None;
         Some(&self.temperatures[index].name)
     }
 
-    pub fn fans(&self) -> impl DoubleEndedIterator<Item = (usize, &FanSeries)> + Clone {
+    pub fn fans(&self) -> impl DoubleEndedIterator<Item = (usize, &FanSeries)> {
         self.fans
             .iter()
             .filter(|(_, fan)| fan.present)
@@ -111,24 +122,31 @@ impl ThermalGraphPanelComponent {
         self.selected_fan
     }
 
-    pub fn cycle_fan(&mut self, forward: bool) {
-        let next = {
-            let mut fans = self.fans().map(|(index, _)| index);
-            if forward {
-                fans.clone()
-                    .find(|&index| self.selected_fan.is_none_or(|selected| index > selected))
-                    .or_else(|| fans.next())
-            } else {
-                fans.clone()
-                    .rev()
-                    .find(|&index| self.selected_fan.is_none_or(|selected| index < selected))
-                    .or_else(|| fans.next_back())
-            }
-        };
+    pub fn cycle_fan_right(&mut self) {
+        let next = self
+            .fans()
+            .find(|(index, _)| self.selected_fan.is_none_or(|selected| *index > selected))
+            .or_else(|| self.fans().next())
+            .map(|(index, _)| index);
         self.selected_fan = next;
     }
 
+    pub fn cycle_fan_left(&mut self) {
+        let next = self
+            .fans()
+            .rfind(|(index, _)| self.selected_fan.is_none_or(|selected| *index < selected))
+            .or_else(|| self.fans().next_back())
+            .map(|(index, _)| index);
+        self.selected_fan = next;
+    }
+
+    pub fn record_sample(&mut self, info: &FrameworkInfo) {
+        self.record_fans(info);
+        self.record_temperatures(info);
+    }
+
     fn record_fans(&mut self, info: &FrameworkInfo) {
+        // A failed poll clears readings while preserving the last known fan slots.
         for fan in self.fans.values_mut() {
             fan.speed = None;
             if info.thermal.is_some() {
@@ -136,6 +154,7 @@ impl ThermalGraphPanelComponent {
             }
         }
 
+        // Update each slot in place to keep its existing graph history.
         for fan in info.present_fans() {
             let series = self.fans.entry(fan.index).or_insert_with(|| FanSeries {
                 name: fan.name.clone(),
@@ -165,9 +184,8 @@ impl ThermalGraphPanelComponent {
         }
     }
 
-    pub fn record_sample(&mut self, info: &FrameworkInfo) {
-        self.record_fans(info);
-
+    fn record_temperatures(&mut self, info: &FrameworkInfo) {
+        // Only a successful snapshot can tell us that a sensor has disappeared.
         for series in &mut self.temperatures {
             series.reading = None;
         }
@@ -204,6 +222,7 @@ impl ThermalGraphPanelComponent {
             }
         }
 
+        // Missing readings advance the history by one gap.
         for series in &mut self.temperatures {
             series.history.push(series.reading.map(u32::from));
         }
@@ -214,16 +233,16 @@ impl ThermalGraphPanelComponent {
                 .iter()
                 .position(|series| series.present && &series.name == name)
             {
-                self.selected = Some(index);
+                self.selected_sensor = Some(index);
                 self.preferred_sensor = None;
             }
         }
 
         if self
-            .selected
+            .selected_sensor
             .is_none_or(|index| !self.temperatures[index].present)
         {
-            self.selected = self
+            self.selected_sensor = self
                 .temperatures
                 .iter()
                 .position(|series| series.present && series.reading.is_some());
@@ -233,6 +252,7 @@ impl ThermalGraphPanelComponent {
     pub fn render(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
         let [fan_area, temp_area] =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(area);
+
         if let Some(selected) = self.selected_fan {
             frame.render_widget(
                 self.fans[&selected]
@@ -242,7 +262,8 @@ impl ThermalGraphPanelComponent {
                 fan_area,
             );
         }
-        if let Some(selected) = self.selected {
+
+        if let Some(selected) = self.selected_sensor {
             frame.render_widget(
                 self.temperatures[selected]
                     .history
@@ -283,17 +304,17 @@ mod tests {
     fn cycles_present_sensors_and_keeps_selection_during_a_failed_read() {
         let mut graph = ThermalGraphPanelComponent::new(None);
         graph.record_sample(&snapshot(&[(1, "CPU", 50), (2, "Battery", 40)]));
-        assert_eq!(graph.selected(), Some(0));
+        assert_eq!(graph.selected_sensor(), Some(0));
 
-        assert_eq!(graph.cycle_temperature(false), Some("Battery"));
+        assert_eq!(graph.cycle_temperature_up(), Some("Battery"));
 
         graph.record_sample(&FrameworkInfo::default());
-        assert_eq!(graph.selected(), Some(1));
-        assert_eq!(graph.temperatures()[1].reading, None);
+        assert_eq!(graph.selected_sensor(), Some(1));
+        assert_eq!(graph.temperatures[1].reading, None);
 
         graph.record_sample(&snapshot(&[(1, "CPU", 50)]));
-        assert_eq!(graph.selected(), Some(0));
-        assert_eq!(graph.cycle_temperature(true), None);
+        assert_eq!(graph.selected_sensor(), Some(0));
+        assert_eq!(graph.cycle_temperature_down(), None);
     }
 
     #[test]
@@ -303,11 +324,11 @@ mod tests {
         let mut graph = ThermalGraphPanelComponent::new(config.thermal_sensor);
 
         graph.record_sample(&snapshot(&[(1, "CPU", 50)]));
-        assert_eq!(graph.selected(), Some(0));
+        assert_eq!(graph.selected_sensor(), Some(0));
 
         graph.record_sample(&snapshot(&[(0, "Battery", 40), (1, "CPU", 50)]));
-        assert_eq!(graph.selected(), Some(1));
-        assert_eq!(graph.cycle_temperature(true), Some("CPU"));
+        assert_eq!(graph.selected_sensor(), Some(1));
+        assert_eq!(graph.cycle_temperature_down(), Some("CPU"));
     }
 
     #[test]
@@ -331,16 +352,16 @@ mod tests {
 
         graph.record_sample(&info);
         assert_eq!(graph.selected_fan(), Some(0));
-        graph.cycle_fan(true);
+        graph.cycle_fan_right();
         assert_eq!(graph.selected_fan(), Some(2));
-        assert_eq!(graph.selected(), Some(0));
+        assert_eq!(graph.selected_sensor(), Some(0));
 
         graph.record_sample(&FrameworkInfo::default());
         assert_eq!(graph.selected_fan(), Some(2));
 
-        graph.cycle_fan(true);
+        graph.cycle_fan_right();
         assert_eq!(graph.selected_fan(), Some(0));
-        graph.cycle_fan(false);
+        graph.cycle_fan_left();
         assert_eq!(graph.selected_fan(), Some(2));
     }
 }

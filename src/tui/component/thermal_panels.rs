@@ -1,5 +1,5 @@
 use ratatui::{
-    crossterm::event::{Event, KeyCode, KeyEventKind},
+    crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind},
     layout::{Constraint, Layout, Rect},
     style::Style,
     widgets::{Block, BorderType, Borders, Padding},
@@ -55,22 +55,27 @@ impl Component for ThermalPanelsComponent {
     }
 
     fn handle_input(&mut self, event: Event) -> Option<AppEvent> {
-        let Event::Key(key) = event else { return None };
-        if !self.thermal_panel.0.is_selected() || key.kind != KeyEventKind::Press {
-            return None;
-        }
-
-        match key.code {
-            KeyCode::Left | KeyCode::Right => {
-                self.graph_panel.cycle_fan(key.code == KeyCode::Right);
-                None
-            }
-            KeyCode::Up | KeyCode::Down => self
-                .graph_panel
-                .cycle_temperature(key.code == KeyCode::Down)
-                .map(|name| AppEvent::SelectThermalSensor(name.to_owned())),
+        let sensor = match event {
+            Event::Key(KeyEvent {
+                code,
+                kind: KeyEventKind::Press,
+                ..
+            }) if self.thermal_panel.0.is_selected() => match code {
+                KeyCode::Left => {
+                    self.graph_panel.cycle_fan_left();
+                    None
+                }
+                KeyCode::Right => {
+                    self.graph_panel.cycle_fan_right();
+                    None
+                }
+                KeyCode::Up => self.graph_panel.cycle_temperature_up(),
+                KeyCode::Down => self.graph_panel.cycle_temperature_down(),
+                _ => None,
+            },
             _ => None,
-        }
+        };
+        sensor.map(|name| AppEvent::SelectThermalSensor(name.to_owned()))
     }
 
     fn record_sample(&mut self, info: &FrameworkInfo) {

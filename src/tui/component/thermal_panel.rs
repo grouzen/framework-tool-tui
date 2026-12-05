@@ -74,12 +74,7 @@ impl ThermalPanelComponent {
         theme: &Theme,
         graph: &ThermalGraphPanelComponent,
     ) {
-        let sensors: Vec<_> = graph
-            .temperatures()
-            .iter()
-            .enumerate()
-            .filter(|(_, sensor)| sensor.present)
-            .collect();
+        let sensors: Vec<_> = graph.temperatures().collect();
         let mut fans: Vec<_> = graph
             .fans()
             .map(|(index, fan)| (Some(index), Some(fan)))
@@ -122,7 +117,7 @@ impl ThermalPanelComponent {
         let sensor_start = visible_start(
             sensors
                 .iter()
-                .position(|(index, _)| Some(*index) == graph.selected()),
+                .position(|(index, _)| Some(*index) == graph.selected_sensor()),
             visible_sensors,
         );
         let vertical_constraints =
@@ -161,7 +156,7 @@ impl ThermalPanelComponent {
                 value_areas[row],
                 theme,
                 sensor,
-                graph.selected() == Some(index),
+                graph.selected_sensor() == Some(index),
             );
         }
 

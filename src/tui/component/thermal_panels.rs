@@ -19,7 +19,6 @@ use crate::{
     },
 };
 
-// The previous horizontal split gave the graph 60% of the width and capped Thermal at 30 columns.
 const PANEL_WIDTH_PERCENT: u32 = 40;
 const PANEL_MAX_COLUMNS: u32 = 30;
 

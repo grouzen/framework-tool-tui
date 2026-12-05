@@ -19,7 +19,6 @@ use crate::{
     },
 };
 
-// The previous horizontal split gave the graph half the width and capped Charge at 55 columns.
 const PANEL_WIDTH_PERCENT: u32 = 50;
 const PANEL_MAX_COLUMNS: u32 = 55;
 
@@ -53,7 +52,6 @@ impl Component for ChargePanelsComponent {
     }
 
     fn handle_input(&mut self, event: Event) -> Option<AppEvent> {
-        // Forward input to the charge panel
         self.charge_panel.handle_input(event)
     }
 
@@ -74,10 +72,8 @@ impl Component for ChargePanelsComponent {
             Layout::horizontal([Constraint::Fill(1), Constraint::Length(panel_width)])
                 .areas(inner_area);
 
-        // Render graph panel on the left
         self.graph_panel.render(frame, graph_area, theme, info);
 
-        // Render charge panel on the right
         self.charge_panel
             .render(frame, charge_panel_area, theme, info);
     }
@@ -85,7 +81,6 @@ impl Component for ChargePanelsComponent {
 
 impl AdjustableComponent for ChargePanelsComponent {
     fn panel(&mut self) -> &mut AdjustablePanel {
-        // Forward to the charge panel's adjustable panel
         self.charge_panel.panel()
     }
 }

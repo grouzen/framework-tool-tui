@@ -25,14 +25,16 @@ impl ThermalPanelComponent {
         selected: bool,
     ) {
         let fan_rpm_text = match fan.and_then(|fan| fan.speed) {
-            Some(FanSpeed::Rpm(rpm)) => format!("{rpm} RPM"),
+            Some(FanSpeed::Rpm(rpm)) => format!("{} RPM", rpm),
             Some(FanSpeed::Stalled) => "Stalled".to_string(),
             _ => "N/A".to_string(),
         };
 
         let name = fan.map_or("Fan Speed", |fan| fan.name.as_str());
-        let marker = if selected { "▼" } else { " " };
-        frame.render_widget(Paragraph::new(format!("{marker} {name}")), key_area);
+        frame.render_widget(
+            Paragraph::new(format!("{} {}", if selected { "▼" } else { " " }, name)),
+            key_area,
+        );
         frame.render_widget(
             Paragraph::new(fan_rpm_text).style(Style::default().fg(theme.informative_text)),
             value_area,
@@ -67,6 +69,47 @@ impl ThermalPanelComponent {
         );
     }
 
+    fn render_fans(
+        &self,
+        frame: &mut Frame,
+        theme: &Theme,
+        fans: &[Option<(usize, &FanSeries)>],
+        selected_fan: Option<usize>,
+        areas: impl Iterator<Item = (Rect, Rect)>,
+    ) {
+        for (&fan, (key_area, value_area)) in fans.iter().zip(areas) {
+            let selected = fan.is_some_and(|(index, _)| Some(index) == selected_fan);
+            self.render_fan_speed(
+                frame,
+                key_area,
+                value_area,
+                theme,
+                fan.map(|(_, series)| series),
+                selected,
+            );
+        }
+    }
+
+    fn render_temp_sensors(
+        &self,
+        frame: &mut Frame,
+        theme: &Theme,
+        sensors: &[(usize, &TemperatureSeries)],
+        selected_sensor: Option<usize>,
+        areas: impl Iterator<Item = (Rect, Rect)>,
+    ) {
+        for (&(index, sensor), (key_area, value_area)) in sensors.iter().zip(areas) {
+            self.render_temp_sensor(
+                frame,
+                key_area,
+                value_area,
+                theme,
+                sensor,
+                Some(index) == selected_sensor,
+            );
+        }
+    }
+
     pub fn render(
         &self,
         frame: &mut Frame,
@@ -75,12 +118,10 @@ impl ThermalPanelComponent {
         graph: &ThermalGraphPanelComponent,
     ) {
         let sensors: Vec<_> = graph.temperatures().collect();
-        let mut fans: Vec<_> = graph
-            .fans()
-            .map(|(index, fan)| (Some(index), Some(fan)))
-            .collect();
+        let mut fans: Vec<_> = graph.fans().map(Some).collect();
+        // Keep a Fan Speed row with N/A when there are no fan readings.
         if fans.is_empty() {
-            fans.push((None, None));
+            fans.push(None);
         }
         let separator = usize::from(!sensors.is_empty());
         let content_height = fans.len() + separator + sensors.len();
@@ -109,12 +150,12 @@ impl ThermalPanelComponent {
         let visible_fans = fans.len().min(height - sensor_row - separator);
         let rows_before_sensors = visible_fans + separator;
         let visible_sensors = sensors.len().min(height - rows_before_sensors);
-        let fan_start = visible_start(
+        let fan_start = Self::visible_start(
             fans.iter()
-                .position(|(index, _)| *index == graph.selected_fan()),
+                .position(|fan| fan.is_some_and(|(index, _)| Some(index) == graph.selected_fan())),
             visible_fans,
         );
-        let sensor_start = visible_start(
+        let sensor_start = Self::visible_start(
             sensors
                 .iter()
                 .position(|(index, _)| Some(*index) == graph.selected_sensor()),
@@ -123,47 +164,32 @@ impl ThermalPanelComponent {
         let vertical_constraints =
             vec![Constraint::Length(1); visible_fans + separator + visible_sensors];
 
-        if vertical_constraints.is_empty() {
-            frame.render_widget(block, area);
-            return;
-        }
-
         let rows = Layout::vertical(&vertical_constraints).horizontal_margin(1);
         let key_areas = rows.split(keys_area);
         let value_areas = rows.split(values_area);
+        let row_areas = key_areas.iter().copied().zip(value_areas.iter().copied());
 
-        for (row, &(index, fan)) in fans.iter().skip(fan_start).take(visible_fans).enumerate() {
-            self.render_fan_speed(
-                frame,
-                key_areas[row],
-                value_areas[row],
-                theme,
-                fan,
-                fan.is_some() && index == graph.selected_fan(),
-            );
-        }
+        self.render_fans(
+            frame,
+            theme,
+            &fans[fan_start..fan_start + visible_fans],
+            graph.selected_fan(),
+            row_areas.clone(),
+        );
 
-        for (offset, &(index, sensor)) in sensors
-            .iter()
-            .skip(sensor_start)
-            .take(visible_sensors)
-            .enumerate()
-        {
-            let row = rows_before_sensors + offset;
-            self.render_temp_sensor(
-                frame,
-                key_areas[row],
-                value_areas[row],
-                theme,
-                sensor,
-                graph.selected_sensor() == Some(index),
-            );
-        }
+        self.render_temp_sensors(
+            frame,
+            theme,
+            &sensors[sensor_start..sensor_start + visible_sensors],
+            graph.selected_sensor(),
+            row_areas.skip(rows_before_sensors),
+        );
 
         frame.render_widget(block, area);
     }
-}
 
-fn visible_start(selected: Option<usize>, visible_rows: usize) -> usize {
-    selected.map_or(0, |row| (row + 1).saturating_sub(visible_rows))
+    // Scroll just enough to fit the selected row in the visible window.
+    fn visible_start(selected: Option<usize>, visible_rows: usize) -> usize {
+        selected.map_or(0, |row| (row + 1).saturating_sub(visible_rows))
+    }
 }

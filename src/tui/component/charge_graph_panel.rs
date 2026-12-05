@@ -53,13 +53,13 @@ impl Component for ChargeGraphPanelComponent {
 
         frame.render_widget(
             self.voltage_series
-                .bars(theme.charge_voltage_graph_light)
+                .bars(theme.charge_voltage_graph)
                 .set_style(self.style),
             voltage_area,
         );
         frame.render_widget(
             self.current_series
-                .bars(theme.charge_current_graph_light)
+                .bars(theme.charge_current_graph)
                 .set_style(self.style)
                 .mirrored(),
             current_area,

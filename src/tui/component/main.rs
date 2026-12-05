@@ -20,38 +20,37 @@ use crate::{
     },
 };
 
+#[derive(Clone, Copy)]
+enum PanelId {
+    Charge,
+    Brightness,
+    Thermal,
+}
+
 pub struct MainComponent {
     privacy_panel: PrivacyPanelComponent,
     smbios_panel: SmbiosPanelComponent,
     pd_ports_panel: PdPortsPanelComponent,
-    adjustable_panels: Vec<Box<dyn AdjustableComponent>>,
-    selected_panel: Option<usize>,
+    charge_panel: ChargePanelsComponent,
+    brightness_panel: Option<BrightnessPanelComponent>,
+    thermal_panel: ThermalPanelsComponent,
+    selected_panel: Option<PanelId>,
 }
 
 impl MainComponent {
     pub fn new(
-        finterprint: Arc<Fingerprint>,
+        fingerprint: Arc<Fingerprint>,
         info: &FrameworkInfo,
         thermal_sensor: Option<String>,
     ) -> Self {
-        let mut adjustable_panels: Vec<Box<dyn AdjustableComponent>> = Vec::new();
-        let charge_panels = Box::new(ChargePanelsComponent::new());
-
-        adjustable_panels.push(charge_panels);
-
-        if Self::is_brightness_supported(info) {
-            let brightness_panel = Box::new(BrightnessPanelComponent::new(finterprint));
-
-            adjustable_panels.push(brightness_panel);
-        }
-
-        adjustable_panels.push(Box::new(ThermalPanelsComponent::new(thermal_sensor)));
-
         Self {
             privacy_panel: PrivacyPanelComponent,
             smbios_panel: SmbiosPanelComponent,
             pd_ports_panel: PdPortsPanelComponent::new(),
-            adjustable_panels,
+            charge_panel: ChargePanelsComponent::new(),
+            brightness_panel: Self::is_brightness_supported(info)
+                .then(|| BrightnessPanelComponent::new(fingerprint)),
+            thermal_panel: ThermalPanelsComponent::new(thermal_sensor),
             selected_panel: None,
         }
     }
@@ -61,29 +60,38 @@ impl MainComponent {
 
         match self.selected_panel {
             None => PanelFocus::None,
-            Some(index) if index + 1 == self.adjustable_panels.len() => PanelFocus::Thermal,
+            Some(PanelId::Thermal) => PanelFocus::Thermal,
             Some(_) => PanelFocus::Adjustable,
         }
     }
 
+    fn panel_mut(&mut self, id: PanelId) -> Option<&mut dyn AdjustableComponent> {
+        match id {
+            PanelId::Charge => Some(&mut self.charge_panel),
+            PanelId::Brightness => self
+                .brightness_panel
+                .as_mut()
+                .map(|panel| panel as &mut dyn AdjustableComponent),
+            PanelId::Thermal => Some(&mut self.thermal_panel),
+        }
+    }
+
     fn switch_panels(&mut self) {
-        let len = self.adjustable_panels.len();
+        let next = match self.selected_panel {
+            None => Some(PanelId::Charge),
+            Some(PanelId::Charge) if self.brightness_panel.is_some() => Some(PanelId::Brightness),
+            Some(PanelId::Charge | PanelId::Brightness) => Some(PanelId::Thermal),
+            Some(PanelId::Thermal) => None,
+        };
 
-        if let Some(selected_panel) = self.selected_panel {
-            if selected_panel < len - 1 {
-                let next = selected_panel + 1;
+        self.toggle_panel(self.selected_panel);
+        self.selected_panel = next;
+        self.toggle_panel(next);
+    }
 
-                self.adjustable_panels[selected_panel].panel().toggle();
-                self.adjustable_panels[next].panel().toggle();
-
-                self.selected_panel = Some(next);
-            } else {
-                self.adjustable_panels[selected_panel].panel().toggle();
-                self.selected_panel = None;
-            }
-        } else {
-            self.adjustable_panels[0].panel().toggle();
-            self.selected_panel = Some(0);
+    fn toggle_panel(&mut self, id: Option<PanelId>) {
+        if let Some(panel) = id.and_then(|id| self.panel_mut(id)) {
+            panel.panel().toggle();
         }
     }
 
@@ -114,15 +122,13 @@ impl MainComponent {
 
 impl Component for MainComponent {
     fn set_graph_style(&mut self, style: GraphStyle) {
-        for panel in &mut self.adjustable_panels {
-            panel.set_graph_style(style);
-        }
+        self.charge_panel.set_graph_style(style);
+        self.thermal_panel.set_graph_style(style);
     }
 
     fn record_sample(&mut self, info: &FrameworkInfo) {
-        for panel in &mut self.adjustable_panels {
-            panel.record_sample(info);
-        }
+        self.charge_panel.record_sample(info);
+        self.thermal_panel.record_sample(info);
     }
 
     fn handle_input(&mut self, event: Event) -> Option<crate::app::AppEvent> {
@@ -132,9 +138,9 @@ impl Component for MainComponent {
             }
         }
 
-        self.adjustable_panels
-            .iter_mut()
-            .find_map(|panel| panel.handle_input(event.clone()))
+        self.selected_panel
+            .and_then(|id| self.panel_mut(id))
+            .and_then(|panel| panel.handle_input(event))
     }
 
     fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, info: &FrameworkInfo) {
@@ -154,12 +160,12 @@ impl Component for MainComponent {
                 .areas(bottom_area);
 
         // Render charge panels (graph + charge panel) in the top left area
-        self.adjustable_panels[0].render(frame, charge_panels_area, theme, info);
+        self.charge_panel
+            .render(frame, charge_panels_area, theme, info);
 
         // Thermal panels (bottom left area)
-        if let Some(thermal_panels) = self.adjustable_panels.last_mut() {
-            thermal_panels.render(frame, thermal_panels_area, theme, info);
-        }
+        self.thermal_panel
+            .render(frame, thermal_panels_area, theme, info);
 
         // PD Ports panel (bottom right area)
         self.pd_ports_panel
@@ -167,7 +173,7 @@ impl Component for MainComponent {
 
         // Split right panels area vertically
         // Show brightness panel only on supported platforms
-        if let [_, brightness_panel, _] = self.adjustable_panels.as_mut_slice() {
+        if let Some(brightness_panel) = &mut self.brightness_panel {
             let [brightness_panel_area, privacy_and_smbios_panels_area] =
                 Layout::vertical([Constraint::Max(7), Constraint::Max(8)]).areas(top_right_area);
 

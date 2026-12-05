@@ -28,18 +28,8 @@ pub struct FooterComponent {
     pub focus: PanelFocus,
 }
 
-impl Component for FooterComponent {
-    fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, _info: &FrameworkInfo) {
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme.border))
-            .border_type(BorderType::Rounded);
-
-        let [help_area, version_area] =
-            ratatui::layout::Layout::horizontal([Constraint::Min(1), Constraint::Max(12)])
-                .horizontal_margin(1)
-                .areas(block.inner(area));
-
+impl FooterComponent {
+    fn render_hints(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
         let panel_shortcuts = match self.focus {
             PanelFocus::None => None,
             PanelFocus::Adjustable => Some(("select", "adjust value")),
@@ -66,8 +56,25 @@ impl Component for FooterComponent {
 
         frame.render_widget(
             Paragraph::new(hints).style(Style::default().fg(theme.indication_ok)),
-            help_area,
+            area,
         );
+    }
+}
+
+impl Component for FooterComponent {
+    fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, _info: &FrameworkInfo) {
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(theme.border))
+            .border_type(BorderType::Rounded);
+
+        let [help_area, version_area] =
+            ratatui::layout::Layout::horizontal([Constraint::Min(1), Constraint::Max(12)])
+                .horizontal_margin(1)
+                .areas(block.inner(area));
+
+        self.render_hints(frame, help_area, theme);
+
         frame.render_widget(
             Paragraph::new(format!("v{}", VERSION))
                 .style(Style::default().fg(theme.highlighted_text))

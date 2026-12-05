@@ -1,9 +1,9 @@
 use dmidecode::Structure;
 use framework_lib::chromium_ec::commands::FpLedBrightnessLevel;
-use framework_lib::power::PowerInfo;
 use framework_lib::power::UsbChargingType;
 use framework_lib::power::UsbPdPowerInfo;
 use framework_lib::power::UsbPowerRoles;
+use framework_lib::power::{FanInfo, FanSpeed, PowerInfo, ThermalInfo};
 use framework_lib::smbios::Platform;
 use framework_lib::smbios::SmbiosStore;
 
@@ -30,8 +30,8 @@ pub struct FrameworkInfo {
     pub smbios_release_date: Option<String>,
     pub smbios_vendor: Option<String>,
     pub pd_ports: PdPortsInfo,
-    pub fan_rpm: Option<Vec<u16>>,
     pub platform: Option<Platform>,
+    pub thermal: Option<ThermalInfo>,
 }
 
 impl FrameworkInfo {
@@ -44,8 +44,8 @@ impl FrameworkInfo {
         kb_brightness: Option<u8>,
         smbios: &Option<SmbiosStore>,
         pd_ports: Vec<Option<UsbPdPowerInfo>>,
-        fan_rpm: Option<Vec<u16>>,
         platform: Option<Platform>,
+        thermal: Option<ThermalInfo>,
     ) -> Self {
         Self {
             charge_percentage: charge_percentage(power),
@@ -69,9 +69,16 @@ impl FrameworkInfo {
             smbios_release_date: smbios_release_date(smbios),
             smbios_vendor: smbios_vendor(smbios),
             pd_ports: pd_ports_info(pd_ports, platform),
-            fan_rpm,
             platform,
+            thermal,
         }
+    }
+
+    pub fn present_fans(&self) -> impl Iterator<Item = &FanInfo> {
+        self.thermal
+            .iter()
+            .flat_map(|thermal| &thermal.fans)
+            .filter(|fan| fan.speed != FanSpeed::NotPresent)
     }
 }
 

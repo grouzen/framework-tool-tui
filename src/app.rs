@@ -11,7 +11,6 @@ use crate::{
 };
 
 pub const APP_TITLE: &str = " Framework System ";
-pub const FOOTER_HELP: &str = "[Tab] Switch panels [Up/Down] Scroll [Enter] Edit/Apply [Left/Right] Adjust value [Esc] Cancel [q] Quit";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub struct App {
@@ -19,7 +18,6 @@ pub struct App {
     info: FrameworkInfo,
     running: bool,
     tui: Tui,
-    config: Config,
 }
 
 pub enum AppEvent {
@@ -28,6 +26,7 @@ pub enum AppEvent {
     SetFingerprintBrightness(u8),
     SetKeyboardBrightness(u8),
     SetTickInterval(u64),
+    SelectThermalSensor(String),
 }
 
 impl App {
@@ -40,14 +39,13 @@ impl App {
 
         // Load config (or create default on first startup)
         let config = Config::load_or_create()?;
-        let tui = Tui::new(fingerprint, &info, config.clone())?;
+        let tui = Tui::new(fingerprint, &info, config)?;
 
         Ok(Self {
             framework,
             info,
             running: true,
             tui,
-            config,
         })
     }
 
@@ -57,10 +55,9 @@ impl App {
     {
         let mut event_loop = EventLoop::new();
 
-        event_loop.run(Duration::from_millis(self.config.tick_interval_ms));
-        self.tui
-            .title
-            .set_tick_interval(self.config.tick_interval_ms);
+        let tick_interval_ms = self.tui.tick_interval_ms();
+        event_loop.run(Duration::from_millis(tick_interval_ms));
+        self.tui.title.set_tick_interval(tick_interval_ms);
 
         while self.running {
             self.tui.render(terminal, &self.info)?;
@@ -68,6 +65,7 @@ impl App {
             match event_loop.next().await? {
                 Event::Tick => {
                     self.info = self.framework.get_info();
+                    self.tui.record_sample(&self.info);
                 }
                 Event::Input(event) => {
                     if let Some(app_event) = self.tui.handle_input(event)? {
@@ -112,10 +110,10 @@ impl App {
                 self.framework.set_kb_brightness(percentage);
                 self.info.kb_brightness_percentage = Some(percentage);
             }
+            AppEvent::SelectThermalSensor(name) => self.tui.save_thermal_sensor(name),
             AppEvent::SetTickInterval(interval_ms) => {
-                self.config.set_tick_interval(interval_ms)?;
+                self.tui.set_tick_interval(interval_ms)?;
                 event_loop.set_tick_interval(Duration::from_millis(interval_ms));
-                self.tui.title.set_tick_interval(interval_ms);
             }
         }
 

@@ -5,7 +5,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     prelude::*,
     style::Styled,
-    widgets::{Block, BorderType, Borders, Gauge, Paragraph},
+    widgets::{Block, Borders, Gauge, Paragraph},
     Frame,
 };
 
@@ -249,12 +249,12 @@ impl Component for BrightnessPanelComponent {
         let block = Block::default()
             .title(" Brightness ")
             .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
+            .border_type(self.panel.border_type())
             .border_style(self.panel.borders_style(theme));
 
         let [keys_area, values_area] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)])
-                .horizontal_margin(2)
+                .horizontal_margin(1)
                 .vertical_margin(1)
                 .areas(block.inner(area));
 

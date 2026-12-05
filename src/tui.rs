@@ -1,12 +1,13 @@
 pub mod component;
 pub mod control;
+pub mod graph_style;
 pub mod theme;
 
 use std::sync::Arc;
 
 use ratatui::{
     crossterm::event::{Event, KeyCode, KeyEventKind},
-    layout::{Constraint, Flex, Layout},
+    layout::{Constraint, Layout},
     prelude::Backend,
     style::Style,
     text::Text,
@@ -34,7 +35,6 @@ pub struct Tui {
     theme: Theme,
     error_message: Option<String>,
     config: Config,
-    tick_interval_ms: u64,
 }
 
 impl Tui {
@@ -45,15 +45,22 @@ impl Tui {
     ) -> color_eyre::Result<Self> {
         let theme = Theme::from_variant(config.theme);
 
+        let mut main = MainComponent::new(fingerprint, info, config.thermal_sensor.clone());
+        main.record_sample(info);
+        main.set_graph_style(config.graph_style);
+
         Ok(Self {
             title: TitleComponent::new(theme.variant),
-            main: MainComponent::new(fingerprint, info),
-            footer: FooterComponent,
+            main,
+            footer: FooterComponent::default(),
             theme,
             error_message: None,
-            tick_interval_ms: config.tick_interval_ms,
             config,
         })
+    }
+
+    pub fn record_sample(&mut self, info: &FrameworkInfo) {
+        self.main.record_sample(info);
     }
 
     pub fn next_theme(&mut self) {
@@ -76,29 +83,48 @@ impl Tui {
         self.config.theme.name()
     }
 
-    fn increase_tick_interval(&mut self) -> Option<AppEvent> {
-        let new_interval = (self.tick_interval_ms + 100).min(5000);
-        if new_interval != self.tick_interval_ms {
-            self.tick_interval_ms = new_interval;
-            Some(AppEvent::SetTickInterval(new_interval))
-        } else {
-            None
+    pub fn tick_interval_ms(&self) -> u64 {
+        self.config.tick_interval_ms
+    }
+
+    pub fn set_tick_interval(&mut self, interval_ms: u64) -> color_eyre::Result<()> {
+        self.config.set_tick_interval(interval_ms)?;
+        self.title.set_tick_interval(interval_ms);
+        Ok(())
+    }
+
+    fn increase_tick_interval(&self) -> Option<AppEvent> {
+        let new_interval = (self.tick_interval_ms() + 100).min(5000);
+        (new_interval != self.tick_interval_ms()).then_some(AppEvent::SetTickInterval(new_interval))
+    }
+
+    fn decrease_tick_interval(&self) -> Option<AppEvent> {
+        let new_interval = self.tick_interval_ms().saturating_sub(100).max(100);
+        (new_interval != self.tick_interval_ms()).then_some(AppEvent::SetTickInterval(new_interval))
+    }
+
+    pub fn save_thermal_sensor(&mut self, name: String) {
+        self.config.thermal_sensor = Some(name);
+        if let Err(error) = self.config.save() {
+            self.set_error(format!("Failed to save thermal sensor: {error}"));
         }
     }
 
-    fn decrease_tick_interval(&mut self) -> Option<AppEvent> {
-        let new_interval = self.tick_interval_ms.saturating_sub(100).max(100);
-        if new_interval != self.tick_interval_ms {
-            self.tick_interval_ms = new_interval;
-            Some(AppEvent::SetTickInterval(new_interval))
-        } else {
-            None
+    fn cycle_graph_style(&mut self) {
+        self.config.graph_style = self.config.graph_style.next();
+        self.main.set_graph_style(self.config.graph_style);
+        if let Err(error) = self.config.save() {
+            self.set_error(format!("Failed to save graph style: {error}"));
         }
     }
 
     pub fn handle_input(&mut self, event: Event) -> color_eyre::Result<Option<AppEvent>> {
         let top_level_event = match &event {
             Event::Key(key) if key.kind == KeyEventKind::Press => match key.code {
+                KeyCode::Char('g') => {
+                    self.cycle_graph_style();
+                    return Ok(None);
+                }
                 KeyCode::Char('q') => Some(AppEvent::Quit),
                 KeyCode::Char('b') => {
                     self.previous_theme();
@@ -142,17 +168,13 @@ impl Tui {
             frame.render_widget(block, frame.area());
 
             let area = frame.area();
-            let [area] = Layout::vertical([Constraint::Max(49)])
-                .flex(Flex::Center)
-                .areas(area);
-            let [area] = Layout::horizontal([Constraint::Max(140)])
-                .flex(Flex::Center)
-                .areas(area);
 
-            let [title_area, main_area, footer_area] =
-                Layout::vertical([Constraint::Max(3), Constraint::Max(44), Constraint::Max(3)])
-                    .flex(Flex::Center)
-                    .areas(area);
+            let [title_area, main_area, footer_area] = Layout::vertical([
+                Constraint::Length(3),
+                Constraint::Fill(1),
+                Constraint::Length(3),
+            ])
+            .areas(area);
 
             // Title
             self.title
@@ -163,6 +185,7 @@ impl Tui {
             self.main.render(frame, main_area, &self.theme, info);
 
             // Footer
+            self.footer.focus = self.main.panel_focus();
             self.footer.render(frame, footer_area, &self.theme, info);
 
             // Error popup if error is set

@@ -30,18 +30,14 @@ pub struct ThermalPanelsComponent {
 
 impl Default for ThermalPanelsComponent {
     fn default() -> Self {
-        Self::new()
+        Self::new(None)
     }
 }
 
 impl ThermalPanelsComponent {
-    pub fn new() -> Self {
-        Self::with_preferred_sensor(None)
-    }
-
-    pub(super) fn with_preferred_sensor(sensor: Option<String>) -> Self {
+    pub fn new(sensor: Option<String>) -> Self {
         Self {
-            graph_panel: ThermalGraphPanelComponent::with_preferred_sensor(sensor),
+            graph_panel: ThermalGraphPanelComponent::new(sensor),
             thermal_panel: ThermalPanelComponent::default(),
         }
     }

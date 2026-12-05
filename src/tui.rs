@@ -45,8 +45,7 @@ impl Tui {
     ) -> color_eyre::Result<Self> {
         let theme = Theme::from_variant(config.theme);
 
-        let mut main =
-            MainComponent::with_thermal_sensor(fingerprint, info, config.thermal_sensor.clone());
+        let mut main = MainComponent::new(fingerprint, info, config.thermal_sensor.clone());
         main.record_sample(info);
         main.set_graph_style(config.graph_style);
 
@@ -60,7 +59,7 @@ impl Tui {
         })
     }
 
-    pub(crate) fn record_sample(&mut self, info: &FrameworkInfo) {
+    pub fn record_sample(&mut self, info: &FrameworkInfo) {
         self.main.record_sample(info);
     }
 
@@ -84,11 +83,11 @@ impl Tui {
         self.config.theme.name()
     }
 
-    pub(crate) fn tick_interval_ms(&self) -> u64 {
+    pub fn tick_interval_ms(&self) -> u64 {
         self.config.tick_interval_ms
     }
 
-    pub(crate) fn set_tick_interval(&mut self, interval_ms: u64) -> color_eyre::Result<()> {
+    pub fn set_tick_interval(&mut self, interval_ms: u64) -> color_eyre::Result<()> {
         self.config.set_tick_interval(interval_ms)?;
         self.title.set_tick_interval(interval_ms);
         Ok(())
@@ -104,7 +103,7 @@ impl Tui {
         (new_interval != self.tick_interval_ms()).then_some(AppEvent::SetTickInterval(new_interval))
     }
 
-    pub(crate) fn save_thermal_sensor(&mut self, name: String) {
+    pub fn save_thermal_sensor(&mut self, name: String) {
         self.config.thermal_sensor = Some(name);
         if let Err(error) = self.config.save() {
             self.set_error(format!("Failed to save thermal sensor: {error}"));

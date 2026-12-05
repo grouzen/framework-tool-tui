@@ -13,7 +13,7 @@ const BLOCKS_UP: [&str; 9] = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "�
 const STEPS_PER_CELL: u32 = 8;
 const LOW_SAMPLES_TO_SHRINK: u8 = 5;
 
-pub(super) struct HistoryGraph {
+pub struct HistoryGraph {
     samples: VecDeque<Option<u32>>,
     scale_floor: u32,
     scale_step: u32,
@@ -23,7 +23,7 @@ pub(super) struct HistoryGraph {
 }
 
 impl HistoryGraph {
-    pub(super) fn new(scale_floor: u32, scale_step: u32) -> Self {
+    pub fn new(scale_floor: u32, scale_step: u32) -> Self {
         Self {
             samples: VecDeque::with_capacity(HISTORY_SIZE),
             scale_floor,
@@ -34,7 +34,7 @@ impl HistoryGraph {
         }
     }
 
-    pub(super) fn push(&mut self, sample: Option<u32>) {
+    pub fn push(&mut self, sample: Option<u32>) {
         if self.samples.len() == HISTORY_SIZE {
             self.samples.pop_front();
         }
@@ -65,7 +65,7 @@ impl HistoryGraph {
         self.low_peak = 0;
     }
 
-    pub(super) fn bars(&self, color: Color) -> Bars<'_> {
+    pub fn bars(&self, color: Color) -> Bars<'_> {
         Bars {
             graph: self,
             color,
@@ -75,7 +75,7 @@ impl HistoryGraph {
     }
 }
 
-pub(super) struct Bars<'a> {
+pub struct Bars<'a> {
     graph: &'a HistoryGraph,
     color: Color,
     mirrored: bool,
@@ -83,7 +83,7 @@ pub(super) struct Bars<'a> {
 }
 
 impl Bars<'_> {
-    pub(super) fn style(mut self, style: GraphStyle) -> Self {
+    pub fn style(mut self, style: GraphStyle) -> Self {
         self.style = style;
         self
     }
@@ -107,7 +107,7 @@ impl Bars<'_> {
         }
     }
 
-    pub(super) fn mirrored(mut self) -> Self {
+    pub fn mirrored(mut self) -> Self {
         self.mirrored = true;
         self
     }

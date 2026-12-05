@@ -18,18 +18,18 @@ const FAN_SCALE_STEP_RPM: u32 = 100;
 const TEMP_SCALE_FLOOR_CELSIUS: u32 = 2;
 const TEMP_SCALE_STEP_CELSIUS: u32 = 5;
 
-pub(super) struct FanSeries {
-    pub(super) name: String,
-    pub(super) speed: Option<FanSpeed>,
+pub struct FanSeries {
+    pub name: String,
+    pub speed: Option<FanSpeed>,
     present: bool,
     history: HistoryGraph,
 }
 
-pub(super) struct TemperatureSeries {
+pub struct TemperatureSeries {
     index: u8,
-    pub(super) name: String,
-    pub(super) reading: Option<u8>,
-    pub(super) present: bool,
+    pub name: String,
+    pub reading: Option<u8>,
+    pub present: bool,
     history: HistoryGraph,
 }
 
@@ -44,16 +44,12 @@ pub struct ThermalGraphPanelComponent {
 
 impl Default for ThermalGraphPanelComponent {
     fn default() -> Self {
-        Self::new()
+        Self::new(None)
     }
 }
 
 impl ThermalGraphPanelComponent {
-    pub fn new() -> Self {
-        Self::with_preferred_sensor(None)
-    }
-
-    pub(super) fn with_preferred_sensor(preferred_sensor: Option<String>) -> Self {
+    pub fn new(preferred_sensor: Option<String>) -> Self {
         Self {
             style: GraphStyle::default(),
             fans: BTreeMap::new(),
@@ -64,19 +60,19 @@ impl ThermalGraphPanelComponent {
         }
     }
 
-    pub(super) fn set_graph_style(&mut self, style: GraphStyle) {
+    pub fn set_graph_style(&mut self, style: GraphStyle) {
         self.style = style;
     }
 
-    pub(super) fn temperatures(&self) -> &[TemperatureSeries] {
+    pub fn temperatures(&self) -> &[TemperatureSeries] {
         &self.temperatures
     }
 
-    pub(super) fn selected(&self) -> Option<usize> {
+    pub fn selected(&self) -> Option<usize> {
         self.selected
     }
 
-    pub(super) fn cycle_temperature(&mut self, forward: bool) -> Option<&str> {
+    pub fn cycle_temperature(&mut self, forward: bool) -> Option<&str> {
         let previous = self.selected;
         let mut available = self
             .temperatures
@@ -104,18 +100,18 @@ impl ThermalGraphPanelComponent {
         Some(&self.temperatures[index].name)
     }
 
-    pub(super) fn fans(&self) -> impl DoubleEndedIterator<Item = (usize, &FanSeries)> + Clone {
+    pub fn fans(&self) -> impl DoubleEndedIterator<Item = (usize, &FanSeries)> + Clone {
         self.fans
             .iter()
             .filter(|(_, fan)| fan.present)
             .map(|(&index, fan)| (index, fan))
     }
 
-    pub(super) fn selected_fan(&self) -> Option<usize> {
+    pub fn selected_fan(&self) -> Option<usize> {
         self.selected_fan
     }
 
-    pub(super) fn cycle_fan(&mut self, forward: bool) {
+    pub fn cycle_fan(&mut self, forward: bool) {
         let next = {
             let mut fans = self.fans().map(|(index, _)| index);
             if forward {
@@ -169,7 +165,7 @@ impl ThermalGraphPanelComponent {
         }
     }
 
-    pub(super) fn record_sample(&mut self, info: &FrameworkInfo) {
+    pub fn record_sample(&mut self, info: &FrameworkInfo) {
         self.record_fans(info);
 
         for series in &mut self.temperatures {
@@ -234,7 +230,7 @@ impl ThermalGraphPanelComponent {
         }
     }
 
-    pub(super) fn render(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
+    pub fn render(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
         let [fan_area, temp_area] =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(area);
         if let Some(selected) = self.selected_fan {
@@ -285,7 +281,7 @@ mod tests {
 
     #[test]
     fn cycles_present_sensors_and_keeps_selection_during_a_failed_read() {
-        let mut graph = ThermalGraphPanelComponent::new();
+        let mut graph = ThermalGraphPanelComponent::new(None);
         graph.record_sample(&snapshot(&[(1, "CPU", 50), (2, "Battery", 40)]));
         assert_eq!(graph.selected(), Some(0));
 
@@ -304,7 +300,7 @@ mod tests {
     fn restores_saved_sensor_by_name_when_it_becomes_available() {
         let config: crate::config::Config =
             toml::from_str("theme = \"default\"\nthermal_sensor = \"Battery\"").unwrap();
-        let mut graph = ThermalGraphPanelComponent::with_preferred_sensor(config.thermal_sensor);
+        let mut graph = ThermalGraphPanelComponent::new(config.thermal_sensor);
 
         graph.record_sample(&snapshot(&[(1, "CPU", 50)]));
         assert_eq!(graph.selected(), Some(0));
@@ -318,7 +314,7 @@ mod tests {
     fn cycles_fan_slots_independently_of_the_temperature_sensor() {
         use framework_lib::power::FanInfo;
 
-        let mut graph = ThermalGraphPanelComponent::new();
+        let mut graph = ThermalGraphPanelComponent::new(None);
         let mut info = snapshot(&[(0, "CPU", 50), (1, "Memory", 40)]);
         info.thermal.as_mut().unwrap().fans = [
             (0, "APU Fan", FanSpeed::Rpm(0)),

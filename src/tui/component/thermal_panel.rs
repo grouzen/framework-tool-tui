@@ -12,7 +12,7 @@ use super::thermal_graph_panel::{FanSeries, TemperatureSeries, ThermalGraphPanel
 use super::AdjustablePanel;
 
 #[derive(Default)]
-pub struct ThermalPanelComponent(pub(super) AdjustablePanel);
+pub struct ThermalPanelComponent(pub AdjustablePanel);
 
 impl ThermalPanelComponent {
     fn render_fan_speed(
@@ -67,7 +67,7 @@ impl ThermalPanelComponent {
         );
     }
 
-    pub(super) fn render(
+    pub fn render(
         &self,
         frame: &mut Frame,
         area: Rect,

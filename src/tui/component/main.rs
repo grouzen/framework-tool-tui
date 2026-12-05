@@ -29,11 +29,7 @@ pub struct MainComponent {
 }
 
 impl MainComponent {
-    pub fn new(finterprint: Arc<Fingerprint>, info: &FrameworkInfo) -> Self {
-        Self::with_thermal_sensor(finterprint, info, None)
-    }
-
-    pub(in crate::tui) fn with_thermal_sensor(
+    pub fn new(
         finterprint: Arc<Fingerprint>,
         info: &FrameworkInfo,
         thermal_sensor: Option<String>,
@@ -49,9 +45,7 @@ impl MainComponent {
             adjustable_panels.push(brightness_panel);
         }
 
-        adjustable_panels.push(Box::new(ThermalPanelsComponent::with_preferred_sensor(
-            thermal_sensor,
-        )));
+        adjustable_panels.push(Box::new(ThermalPanelsComponent::new(thermal_sensor)));
 
         Self {
             privacy_panel: PrivacyPanelComponent,
@@ -62,7 +56,7 @@ impl MainComponent {
         }
     }
 
-    pub(in crate::tui) fn panel_focus(&self) -> super::footer::PanelFocus {
+    pub fn panel_focus(&self) -> super::footer::PanelFocus {
         use super::footer::PanelFocus;
 
         match self.selected_panel {

@@ -10,7 +10,7 @@ pub enum GraphStyle {
 }
 
 impl GraphStyle {
-    pub(super) fn next(self) -> Self {
+    pub fn next(self) -> Self {
         match self {
             Self::Braille => Self::Dots,
             Self::Dots => Self::Blocks,

@@ -16,7 +16,7 @@ use crate::{
 };
 
 #[derive(Default)]
-pub(in crate::tui) enum PanelFocus {
+pub enum PanelFocus {
     #[default]
     None,
     Adjustable,
@@ -25,7 +25,7 @@ pub(in crate::tui) enum PanelFocus {
 
 #[derive(Default)]
 pub struct FooterComponent {
-    pub(in crate::tui) focus: PanelFocus,
+    pub focus: PanelFocus,
 }
 
 impl Component for FooterComponent {

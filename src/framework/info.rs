@@ -73,6 +73,7 @@ impl FrameworkInfo {
             thermal,
         }
     }
+
     pub fn present_fans(&self) -> impl Iterator<Item = &FanInfo> {
         self.thermal
             .iter()

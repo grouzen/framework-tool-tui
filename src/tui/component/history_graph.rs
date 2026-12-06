@@ -102,7 +102,7 @@ pub struct Bars<'a> {
 }
 
 impl Bars<'_> {
-    pub fn set_style(mut self, style: GraphStyle) -> Self {
+    pub fn with_style(mut self, style: GraphStyle) -> Self {
         self.style = style;
         self
     }
@@ -280,7 +280,7 @@ mod tests {
 
         graph
             .bars(Color::Red)
-            .set_style(GraphStyle::Dots)
+            .with_style(GraphStyle::Dots)
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 1)].symbol(), "⣀");
@@ -299,7 +299,7 @@ mod tests {
 
         graph
             .bars(Color::Red)
-            .set_style(GraphStyle::Blocks)
+            .with_style(GraphStyle::Blocks)
             .mirrored()
             .render(area, &mut buf);
 
@@ -322,7 +322,7 @@ mod tests {
             let mut buf = Buffer::empty(area);
             graph
                 .bars(Color::Red)
-                .set_style(GraphStyle::Blocks)
+                .with_style(GraphStyle::Blocks)
                 .mirrored()
                 .with_scale_label("16 A".into(), label_style)
                 .render(area, &mut buf);

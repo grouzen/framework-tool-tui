@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use framework_lib::power::{FanSpeed, TempSensor};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
+    style::Style,
     Frame,
 };
 
@@ -252,24 +253,27 @@ impl ThermalGraphPanelComponent {
     pub fn render(&self, frame: &mut Frame, area: Rect, theme: &Theme) {
         let [fan_area, temp_area] =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(area);
+        let label_style = Style::new().fg(theme.text).bg(theme.background);
 
         if let Some(selected) = self.selected_fan {
+            let history = &self.fans[&selected].history;
             frame.render_widget(
-                self.fans[&selected]
-                    .history
+                history
                     .bars(theme.fan_rpm_graph)
-                    .set_style(self.style),
+                    .with_style(self.style)
+                    .with_scale_label(format!("{} RPM", history.upper_bound()), label_style),
                 fan_area,
             );
         }
 
         if let Some(selected) = self.selected_sensor {
+            let history = &self.temperatures[selected].history;
             frame.render_widget(
-                self.temperatures[selected]
-                    .history
+                history
                     .bars(theme.temperature_graph)
-                    .set_style(self.style)
-                    .mirrored(),
+                    .with_style(self.style)
+                    .mirrored()
+                    .with_scale_label(format!("{} °C", history.upper_bound()), label_style),
                 temp_area,
             );
         }

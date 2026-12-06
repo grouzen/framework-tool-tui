@@ -1,6 +1,12 @@
 use std::collections::VecDeque;
 
-use ratatui::{buffer::Buffer, layout::Rect, style::Color, widgets::Widget};
+use ratatui::{
+    buffer::Buffer,
+    layout::Rect,
+    style::{Color, Modifier, Style},
+    text::Span,
+    widgets::Widget,
+};
 
 use crate::tui::graph_style::GraphStyle;
 
@@ -71,6 +77,10 @@ impl HistoryGraph {
         self.low_peak = 0;
     }
 
+    pub fn upper_bound(&self) -> u32 {
+        self.upper_bound
+    }
+
     // The widget borrows the samples so styling a draw does not copy or alter history.
     pub fn bars(&self, color: Color) -> Bars<'_> {
         Bars {
@@ -78,6 +88,7 @@ impl HistoryGraph {
             color,
             mirrored: false,
             style: GraphStyle::default(),
+            scale_label: None,
         }
     }
 }
@@ -87,11 +98,17 @@ pub struct Bars<'a> {
     color: Color,
     mirrored: bool,
     style: GraphStyle,
+    scale_label: Option<Span<'static>>,
 }
 
 impl Bars<'_> {
-    pub fn set_style(mut self, style: GraphStyle) -> Self {
+    pub fn with_style(mut self, style: GraphStyle) -> Self {
         self.style = style;
+        self
+    }
+
+    pub fn with_scale_label(mut self, label: String, style: Style) -> Self {
+        self.scale_label = Some(Span::styled(label, style.add_modifier(Modifier::DIM)));
         self
     }
 
@@ -176,6 +193,17 @@ impl Widget for Bars<'_> {
                 }
             }
         }
+
+        if let Some(label) = self.scale_label {
+            if label.width() <= usize::from(area.width) {
+                let y = if self.mirrored {
+                    area.bottom() - 1
+                } else {
+                    area.top()
+                };
+                buf.set_span(area.left(), y, &label, area.width);
+            }
+        }
     }
 }
 
@@ -252,7 +280,7 @@ mod tests {
 
         graph
             .bars(Color::Red)
-            .set_style(GraphStyle::Dots)
+            .with_style(GraphStyle::Dots)
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 1)].symbol(), "⣀");
@@ -271,7 +299,7 @@ mod tests {
 
         graph
             .bars(Color::Red)
-            .set_style(GraphStyle::Blocks)
+            .with_style(GraphStyle::Blocks)
             .mirrored()
             .render(area, &mut buf);
 
@@ -279,5 +307,37 @@ mod tests {
         assert_eq!(buf[(0, 1)].symbol(), "▆");
         assert_eq!(buf[(0, 1)].fg, Color::Black);
         assert_eq!(buf[(0, 1)].bg, Color::Red);
+    }
+
+    #[test]
+    fn scale_label_overwrites_mirrored_blocks_only_when_it_fits() {
+        let mut graph = HistoryGraph::new(16, 1);
+        for _ in 0..4 {
+            graph.push(Some(10));
+        }
+        let label_style = Style::new().fg(Color::White).bg(Color::Black);
+
+        for width in [3, 4] {
+            let area = Rect::new(2, 1, width, 2);
+            let mut buf = Buffer::empty(area);
+            graph
+                .bars(Color::Red)
+                .with_style(GraphStyle::Blocks)
+                .mirrored()
+                .with_scale_label("16 A".into(), label_style)
+                .render(area, &mut buf);
+
+            assert_eq!(buf[(2, 1)].symbol(), "█");
+            if width == 4 {
+                assert_eq!(buf[(2, 2)].symbol(), "1");
+                assert_eq!(buf[(2, 2)].fg, Color::White);
+                assert_eq!(buf[(2, 2)].bg, Color::Black);
+                assert!(buf[(2, 2)].modifier.contains(Modifier::DIM));
+                assert_eq!(buf[(5, 2)].symbol(), "A");
+            } else {
+                assert_eq!(buf[(2, 2)].symbol(), "▆");
+                assert_eq!(buf[(2, 2)].bg, Color::Red);
+            }
+        }
     }
 }

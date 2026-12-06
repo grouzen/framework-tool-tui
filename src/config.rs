@@ -32,20 +32,9 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Get the config file path
-    fn config_path() -> color_eyre::Result<PathBuf> {
-        let data_dir = dirs::data_local_dir()
-            .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine local data directory"))?;
-
-        let config_dir = data_dir.join("framework-tool-tui");
-        fs::create_dir_all(&config_dir)?;
-
-        Ok(config_dir.join("config.toml"))
-    }
-
     /// Load configuration from file, or create default if it doesn't exist
     pub fn load_or_create() -> color_eyre::Result<Self> {
-        match Self::load() {
+        match load_config() {
             Ok(config) => Ok(config),
             Err(_) => {
                 // First startup or invalid config - create default
@@ -58,7 +47,7 @@ impl Config {
 
     /// Save configuration to file
     pub fn save(&self) -> color_eyre::Result<()> {
-        let config_path = Self::config_path()?;
+        let config_path = config_path()?;
         let content = toml::to_string_pretty(self)?;
         fs::write(&config_path, content)?;
         Ok(())
@@ -75,12 +64,23 @@ impl Config {
         self.tick_interval_ms = tick_interval_ms;
         self.save()
     }
+}
 
-    fn load() -> color_eyre::Result<Self> {
-        let config_path = Self::config_path()?;
-        let content = fs::read_to_string(&config_path)?;
-        let config = toml::from_str::<Config>(&content)?;
+/// Get the config file path
+fn config_path() -> color_eyre::Result<PathBuf> {
+    let data_dir = dirs::data_local_dir()
+        .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine local data directory"))?;
 
-        Ok(config)
-    }
+    let config_dir = data_dir.join("framework-tool-tui");
+    fs::create_dir_all(&config_dir)?;
+
+    Ok(config_dir.join("config.toml"))
+}
+
+fn load_config() -> color_eyre::Result<Config> {
+    let config_path = config_path()?;
+    let content = fs::read_to_string(&config_path)?;
+    let config = toml::from_str::<Config>(&content)?;
+
+    Ok(config)
 }

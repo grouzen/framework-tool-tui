@@ -80,7 +80,7 @@ impl ThermalPanelComponent {
         let selected_row = fans
             .iter()
             .position(|fan| fan.is_some_and(|(index, _)| Some(index) == selected_fan));
-        let start = Self::visible_start(selected_row, areas.len());
+        let start = visible_start(selected_row, areas.len());
         for (&fan, (key_area, value_area)) in fans.iter().skip(start).zip(areas) {
             let selected = fan.is_some_and(|(index, _)| Some(index) == selected_fan);
             self.render_fan_speed(
@@ -105,7 +105,7 @@ impl ThermalPanelComponent {
         let selected_row = sensors
             .iter()
             .position(|(index, _)| Some(*index) == selected_sensor);
-        let start = Self::visible_start(selected_row, areas.len());
+        let start = visible_start(selected_row, areas.len());
         for (&(index, sensor), (key_area, value_area)) in sensors.iter().skip(start).zip(areas) {
             self.render_temp_sensor(
                 frame,
@@ -182,9 +182,9 @@ impl ThermalPanelComponent {
 
         frame.render_widget(block, area);
     }
+}
 
-    // Scroll just enough to fit the selected row in the visible window.
-    fn visible_start(selected: Option<usize>, visible_rows: usize) -> usize {
-        selected.map_or(0, |row| (row + 1).saturating_sub(visible_rows))
-    }
+// Scroll just enough to fit the selected row in the visible window.
+fn visible_start(selected: Option<usize>, visible_rows: usize) -> usize {
+    selected.map_or(0, |row| (row + 1).saturating_sub(visible_rows))
 }

@@ -48,7 +48,7 @@ impl MainComponent {
             smbios_panel: SmbiosPanelComponent,
             pd_ports_panel: PdPortsPanelComponent::new(),
             charge_panel: ChargePanelsComponent::new(),
-            brightness_panel: Self::is_brightness_supported(info)
+            brightness_panel: is_brightness_supported(info)
                 .then(|| BrightnessPanelComponent::new(fingerprint)),
             thermal_panel: ThermalPanelsComponent::new(thermal_sensor),
             selected_panel: None,
@@ -112,11 +112,6 @@ impl MainComponent {
         // SMBIOS panel
         self.smbios_panel
             .render(frame, smbios_panel_area, theme, info);
-    }
-
-    fn is_brightness_supported(info: &FrameworkInfo) -> bool {
-        // NOTE: modifiying FP and KB brightness is not supported on FW 12
-        info.platform != Some(framework_lib::smbios::Platform::Framework12IntelGen13)
     }
 }
 
@@ -192,4 +187,9 @@ impl Component for MainComponent {
             self.render_privacy_and_smbios_panels(frame, top_right_area, theme, info);
         }
     }
+}
+
+fn is_brightness_supported(info: &FrameworkInfo) -> bool {
+    // NOTE: modifiying FP and KB brightness is not supported on FW 12
+    info.platform != Some(framework_lib::smbios::Platform::Framework12IntelGen13)
 }

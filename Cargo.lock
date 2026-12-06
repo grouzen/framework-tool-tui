@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "framework-tool-tui"
-version = "0.8.5"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "color-eyre",

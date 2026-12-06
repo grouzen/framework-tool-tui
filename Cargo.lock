@@ -686,9 +686,9 @@ dependencies = [
 
 [[package]]
 name = "dmidecode"
-version = "1.0.1"
+version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a898086945b8e1c1e12f0996773ae65442d84f8dcafd5ab88a4c80b1da3d3008"
+checksum = "c58d6b3c64916c407a878f382fc6af0143dcbd5188ecb2499338502401162815"
 dependencies = [
  "bitflags 2.13.0",
  "uuid",

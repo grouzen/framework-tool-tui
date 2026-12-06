@@ -1,5 +1,6 @@
 use ratatui::{
     layout::{Constraint, Layout, Rect},
+    style::Style,
     Frame,
 };
 
@@ -14,6 +15,14 @@ const VOLTAGE_SCALE_FLOOR_MV: u32 = 400;
 const VOLTAGE_SCALE_STEP_MV: u32 = 500;
 const CURRENT_SCALE_FLOOR_MA: u32 = 100;
 const CURRENT_SCALE_STEP_MA: u32 = 50;
+
+fn format_scale(milliunits: u32, unit: &str) -> String {
+    let value = format!("{:.3}", f64::from(milliunits) / 1000.0);
+    format!(
+        "{} {unit}",
+        value.trim_end_matches('0').trim_end_matches('.')
+    )
+}
 
 pub struct ChargeGraphPanelComponent {
     style: GraphStyle,
@@ -50,18 +59,27 @@ impl Component for ChargeGraphPanelComponent {
     fn render(&mut self, frame: &mut Frame, area: Rect, theme: &Theme, _info: &FrameworkInfo) {
         let [voltage_area, current_area] =
             Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(area);
+        let label_style = Style::new().fg(theme.text).bg(theme.background);
 
         frame.render_widget(
             self.voltage_series
                 .bars(theme.charge_voltage_graph)
-                .set_style(self.style),
+                .set_style(self.style)
+                .with_scale_label(
+                    format_scale(self.voltage_series.upper_bound(), "V"),
+                    label_style,
+                ),
             voltage_area,
         );
         frame.render_widget(
             self.current_series
                 .bars(theme.charge_current_graph)
                 .set_style(self.style)
-                .mirrored(),
+                .mirrored()
+                .with_scale_label(
+                    format_scale(self.current_series.upper_bound(), "A"),
+                    label_style,
+                ),
             current_area,
         );
     }

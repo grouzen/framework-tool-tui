@@ -258,13 +258,13 @@ mod tests {
         let area = Rect::new(0, 0, 6, 1);
         let mut buf = Buffer::empty(area);
         graph
-            .bars(Theme::default().temperature_graph)
+            .bars(Theme::framework().temperature_graph)
             .render(area, &mut buf);
 
         let symbols: Vec<_> = (0..area.width).map(|x| buf[(x, 0)].symbol()).collect();
         assert_eq!(symbols, ["⣿", "⣶", "⣷", "⣶", "⣶", "⣶"]);
-        assert_eq!(buf[(0, 0)].fg, Color::Indexed(124));
-        assert_eq!(buf[(5, 0)].fg, Color::Indexed(9));
+        assert_eq!(buf[(0, 0)].fg, Color::Rgb(140, 62, 37));
+        assert_eq!(buf[(5, 0)].fg, Color::Rgb(204, 90, 54));
     }
 
     #[test]
@@ -295,12 +295,12 @@ mod tests {
         buf[(1, 0)].set_bg(Color::Black);
 
         graph
-            .bars(Theme::default().temperature_graph)
+            .bars(Theme::framework().temperature_graph)
             .mirrored()
             .render(area, &mut buf);
 
         assert_eq!(buf[(1, 0)].symbol(), "⠋");
-        assert_eq!(buf[(1, 0)].fg, Color::Indexed(217));
+        assert_eq!(buf[(1, 0)].fg, Color::Rgb(255, 191, 170));
         assert_eq!(buf[(1, 0)].bg, Color::Black);
         assert_eq!(buf[(1, 1)].symbol(), " ");
         assert_eq!(buf[(0, 0)].symbol(), " ");
@@ -316,15 +316,15 @@ mod tests {
         let mut buf = Buffer::empty(area);
 
         graph
-            .bars(Theme::default().temperature_graph)
+            .bars(Theme::framework().temperature_graph)
             .with_style(GraphStyle::Dots)
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 1)].symbol(), "⣀");
-        assert_eq!(buf[(0, 1)].fg, Color::Indexed(217));
+        assert_eq!(buf[(0, 1)].fg, Color::Rgb(255, 191, 170));
         assert_eq!(buf[(1, 1)].symbol(), " ");
         assert_eq!(buf[(2, 0)].symbol(), "⠤");
-        assert_eq!(buf[(2, 0)].fg, Color::Indexed(124));
+        assert_eq!(buf[(2, 0)].fg, Color::Rgb(198, 87, 52));
         assert_eq!(buf[(2, 1)].symbol(), " ");
     }
 
@@ -338,16 +338,16 @@ mod tests {
         for style in [GraphStyle::Braille, GraphStyle::Blocks] {
             let mut buf = Buffer::empty(area);
             graph
-                .bars(Theme::default().temperature_graph)
+                .bars(Theme::framework().temperature_graph)
                 .with_style(style)
                 .render(area, &mut buf);
 
             assert_eq!(buf[(0, 0)].symbol(), " ");
             assert_ne!(buf[(0, 1)].symbol(), buf[(1, 1)].symbol());
-            assert_eq!(buf[(0, 1)].fg, Color::Indexed(9));
-            assert_eq!(buf[(1, 1)].fg, Color::Indexed(9));
-            assert_eq!(buf[(1, 0)].fg, Color::Indexed(124));
-            assert_eq!(buf[(1, 2)].fg, Color::Indexed(217));
+            assert_eq!(buf[(0, 1)].fg, Color::Rgb(255, 112, 67));
+            assert_eq!(buf[(1, 1)].fg, Color::Rgb(255, 112, 67));
+            assert_eq!(buf[(1, 0)].fg, Color::Rgb(140, 62, 37));
+            assert_eq!(buf[(1, 2)].fg, Color::Rgb(255, 191, 170));
         }
     }
 
@@ -357,7 +357,7 @@ mod tests {
         graph.push(Some(13));
         graph.push(Some(24));
         let area = Rect::new(0, 0, 2, 3);
-        let palette = Theme::default().temperature_graph;
+        let palette = Theme::framework().temperature_graph;
 
         for (gradient, flat) in [
             (GraphStyle::Braille, GraphStyle::BrailleFlat),
@@ -379,7 +379,7 @@ mod tests {
             {
                 assert_eq!(flat_cell.symbol(), gradient_cell.symbol());
                 if flat_cell.symbol() != " " {
-                    assert_eq!(flat_cell.fg, Color::Indexed(9));
+                    assert_eq!(flat_cell.fg, Color::Rgb(255, 112, 67));
                 }
             }
         }
@@ -394,27 +394,27 @@ mod tests {
         buf[(0, 1)].set_bg(Color::Black);
 
         graph
-            .bars(Theme::default().temperature_graph)
+            .bars(Theme::framework().temperature_graph)
             .with_style(GraphStyle::Blocks)
             .mirrored()
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 0)].symbol(), "█");
-        assert_eq!(buf[(0, 0)].fg, Color::Indexed(217));
+        assert_eq!(buf[(0, 0)].fg, Color::Rgb(255, 191, 170));
         assert_eq!(buf[(0, 1)].symbol(), "▆");
         assert_eq!(buf[(0, 1)].fg, Color::Black);
-        assert_eq!(buf[(0, 1)].bg, Color::Indexed(124));
+        assert_eq!(buf[(0, 1)].bg, Color::Rgb(140, 62, 37));
 
         let mut flat_buf = Buffer::empty(area);
         flat_buf[(0, 1)].set_bg(Color::Black);
         graph
-            .bars(Theme::default().temperature_graph)
+            .bars(Theme::framework().temperature_graph)
             .with_style(GraphStyle::BlocksFlat)
             .mirrored()
             .render(area, &mut flat_buf);
         assert_eq!(flat_buf[(0, 1)].symbol(), "▆");
         assert_eq!(flat_buf[(0, 1)].fg, Color::Black);
-        assert_eq!(flat_buf[(0, 1)].bg, Color::Indexed(9));
+        assert_eq!(flat_buf[(0, 1)].bg, Color::Rgb(255, 112, 67));
     }
 
     #[test]
@@ -429,7 +429,7 @@ mod tests {
             let area = Rect::new(2, 1, width, 2);
             let mut buf = Buffer::empty(area);
             graph
-                .bars(Theme::default().temperature_graph)
+                .bars(Theme::framework().temperature_graph)
                 .with_style(GraphStyle::Blocks)
                 .mirrored()
                 .with_scale_label("16 A".into(), label_style)
@@ -444,7 +444,7 @@ mod tests {
                 assert_eq!(buf[(5, 2)].symbol(), "A");
             } else {
                 assert_eq!(buf[(2, 2)].symbol(), "▆");
-                assert_eq!(buf[(2, 2)].bg, Color::Indexed(124));
+                assert_eq!(buf[(2, 2)].bg, Color::Rgb(140, 62, 37));
             }
         }
     }

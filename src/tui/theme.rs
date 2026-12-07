@@ -127,11 +127,11 @@ impl GraphGradient {
         }
     }
 
-    const fn indexed(light: u8, midpoint: u8, dark: u8) -> Self {
+    const fn solid(color: Color) -> Self {
         Self {
-            light: Color::Indexed(light),
-            midpoint: Color::Indexed(midpoint),
-            dark: Color::Indexed(dark),
+            light: color,
+            midpoint: color,
+            dark: color,
         }
     }
 
@@ -157,8 +157,7 @@ impl GraphGradient {
                     interpolate(b1, b2),
                 )
             }
-            _ if offset < 25 => start,
-            _ => end,
+            _ => self.midpoint,
         }
     }
 }
@@ -224,10 +223,10 @@ impl Theme {
             bar_background: Color::Indexed(0),
             highlighted_text: Color::Indexed(4),
             informative_text: Color::Indexed(5),
-            charge_voltage_graph: GraphGradient::indexed(153, 12, 26),
-            charge_current_graph: GraphGradient::indexed(230, 11, 94),
-            temperature_graph: GraphGradient::indexed(217, 9, 124),
-            fan_rpm_graph: GraphGradient::indexed(210, 1, 52),
+            charge_voltage_graph: GraphGradient::solid(Color::Indexed(12)),
+            charge_current_graph: GraphGradient::solid(Color::Indexed(11)),
+            temperature_graph: GraphGradient::solid(Color::Indexed(9)),
+            fan_rpm_graph: GraphGradient::solid(Color::Indexed(1)),
         }
     }
 
@@ -564,12 +563,18 @@ mod tests {
     }
 
     #[test]
-    fn default_graph_gradient_uses_indexed_color_bands() {
-        let gradient = Theme::default().charge_voltage_graph;
+    fn default_graph_colors_use_the_original_ansi_shade_at_every_value() {
+        let theme = Theme::default();
 
-        assert_eq!(gradient.color_at(24), Color::Indexed(153));
-        assert_eq!(gradient.color_at(25), Color::Indexed(12));
-        assert_eq!(gradient.color_at(74), Color::Indexed(12));
-        assert_eq!(gradient.color_at(75), Color::Indexed(26));
+        for (palette, index) in [
+            (theme.charge_voltage_graph, 12),
+            (theme.charge_current_graph, 11),
+            (theme.temperature_graph, 9),
+            (theme.fan_rpm_graph, 1),
+        ] {
+            for percent in 0..=100 {
+                assert_eq!(palette.color_at(percent), Color::Indexed(index));
+            }
+        }
     }
 }

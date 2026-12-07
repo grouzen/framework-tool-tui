@@ -259,7 +259,7 @@ impl ThermalGraphPanelComponent {
             let history = &self.fans[&selected].history;
             frame.render_widget(
                 history
-                    .bars(theme.fan_rpm_graph)
+                    .bars(theme.fan_rpm_graph.color_at(50))
                     .with_style(self.style)
                     .with_scale_label(format!("{} RPM", history.upper_bound()), label_style),
                 fan_area,
@@ -270,7 +270,7 @@ impl ThermalGraphPanelComponent {
             let history = &self.temperatures[selected].history;
             frame.render_widget(
                 history
-                    .bars(theme.temperature_graph)
+                    .bars(theme.temperature_graph.color_at(50))
                     .with_style(self.style)
                     .mirrored()
                     .with_scale_label(format!("{} °C", history.upper_bound()), label_style),

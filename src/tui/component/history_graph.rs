@@ -147,7 +147,15 @@ impl Bars<'_> {
     fn sample_color(&self, sample: u32) -> Color {
         let upper_bound = self.graph.upper_bound;
         let percent = u64::from(sample.min(upper_bound)) * 100 / u64::from(upper_bound);
-        self.gradient.color_at(percent as u8)
+        self.color_at(percent as u8)
+    }
+
+    fn color_at(&self, percent: u8) -> Color {
+        self.gradient.color_at(if self.style.uses_gradient() {
+            percent
+        } else {
+            50
+        })
     }
 
     fn draw_filled_column(
@@ -158,10 +166,13 @@ impl Bars<'_> {
         sample: u32,
         mut steps: u32,
     ) {
-        let glyphs = match self.style {
-            GraphStyle::Blocks => BLOCKS_UP,
-            _ if self.mirrored => BRAILLE_DOWN,
-            _ => BRAILLE_UP,
+        let blocks = self.style.is_blocks();
+        let glyphs = if blocks {
+            BLOCKS_UP
+        } else if self.mirrored {
+            BRAILLE_DOWN
+        } else {
+            BRAILLE_UP
         };
 
         for offset in 0..area.height {
@@ -174,10 +185,10 @@ impl Bars<'_> {
                 self.sample_color(sample)
             } else {
                 let percent = u32::from(offset) * 100 / u32::from(area.height - 1);
-                self.gradient.color_at(percent as u8)
+                self.color_at(percent as u8)
             };
             if let Some(cell) = buf.cell_mut((x, self.row(area, offset))) {
-                if self.style == GraphStyle::Blocks && self.mirrored && fill < STEPS_PER_CELL {
+                if blocks && self.mirrored && fill < STEPS_PER_CELL {
                     // A lower block in the background color leaves the filled top visible.
                     let background = cell.bg;
                     cell.set_symbol(glyphs[(STEPS_PER_CELL - fill) as usize])
@@ -204,13 +215,10 @@ impl Widget for Bars<'_> {
         {
             if let Some(sample) = sample {
                 let steps = self.sample_steps(*sample, area.height);
-                match self.style {
-                    GraphStyle::Dots => {
-                        self.draw_dot(area, buf, x, steps, self.sample_color(*sample));
-                    }
-                    GraphStyle::Braille | GraphStyle::Blocks => {
-                        self.draw_filled_column(area, buf, x, *sample, steps);
-                    }
+                if self.style.is_dots() {
+                    self.draw_dot(area, buf, x, steps, self.sample_color(*sample));
+                } else {
+                    self.draw_filled_column(area, buf, x, *sample, steps);
                 }
             }
         }
@@ -344,6 +352,40 @@ mod tests {
     }
 
     #[test]
+    fn flat_styles_keep_their_glyphs_and_use_the_theme_midpoint() {
+        let mut graph = HistoryGraph::new(24, 1);
+        graph.push(Some(13));
+        graph.push(Some(24));
+        let area = Rect::new(0, 0, 2, 3);
+        let palette = Theme::default().temperature_graph;
+
+        for (gradient, flat) in [
+            (GraphStyle::Braille, GraphStyle::BrailleFlat),
+            (GraphStyle::Dots, GraphStyle::DotsFlat),
+            (GraphStyle::Blocks, GraphStyle::BlocksFlat),
+        ] {
+            let mut gradient_buf = Buffer::empty(area);
+            let mut flat_buf = Buffer::empty(area);
+            graph
+                .bars(palette)
+                .with_style(gradient)
+                .render(area, &mut gradient_buf);
+            graph
+                .bars(palette)
+                .with_style(flat)
+                .render(area, &mut flat_buf);
+
+            for (gradient_cell, flat_cell) in gradient_buf.content().iter().zip(flat_buf.content())
+            {
+                assert_eq!(flat_cell.symbol(), gradient_cell.symbol());
+                if flat_cell.symbol() != " " {
+                    assert_eq!(flat_cell.fg, Color::Indexed(9));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn solid_blocks_fill_downward_when_mirrored() {
         let mut graph = HistoryGraph::new(16, 1);
         graph.push(Some(10));
@@ -362,6 +404,17 @@ mod tests {
         assert_eq!(buf[(0, 1)].symbol(), "▆");
         assert_eq!(buf[(0, 1)].fg, Color::Black);
         assert_eq!(buf[(0, 1)].bg, Color::Indexed(124));
+
+        let mut flat_buf = Buffer::empty(area);
+        flat_buf[(0, 1)].set_bg(Color::Black);
+        graph
+            .bars(Theme::default().temperature_graph)
+            .with_style(GraphStyle::BlocksFlat)
+            .mirrored()
+            .render(area, &mut flat_buf);
+        assert_eq!(flat_buf[(0, 1)].symbol(), "▆");
+        assert_eq!(flat_buf[(0, 1)].fg, Color::Black);
+        assert_eq!(flat_buf[(0, 1)].bg, Color::Indexed(9));
     }
 
     #[test]

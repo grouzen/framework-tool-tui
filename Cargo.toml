@@ -26,3 +26,6 @@ dirs = "7.0"
 
 [target.'cfg(unix)'.dependencies]
 uzers = { version = "0.12.1", default-features = false }
+
+[dev-dependencies]
+tempfile = "3.27.0"

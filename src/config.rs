@@ -67,6 +67,7 @@ impl Config {
 }
 
 /// Get the config file path
+#[cfg(not(test))]
 fn config_path() -> color_eyre::Result<PathBuf> {
     let data_dir = dirs::data_local_dir()
         .ok_or_else(|| color_eyre::eyre::eyre!("Could not determine local data directory"))?;
@@ -77,10 +78,59 @@ fn config_path() -> color_eyre::Result<PathBuf> {
     Ok(config_dir.join("config.toml"))
 }
 
+#[cfg(test)]
+fn config_path() -> color_eyre::Result<PathBuf> {
+    // Test threads keep their own directory alive across config loads and saves.
+    thread_local! {
+        static CONFIG_DIR: std::io::Result<tempfile::TempDir> = tempfile::tempdir();
+    }
+
+    CONFIG_DIR.with(|dir| match dir {
+        Ok(dir) => Ok(dir.path().join("config.toml")),
+        Err(error) => Err(color_eyre::eyre::eyre!(
+            "Could not create temporary config directory: {error}"
+        )),
+    })
+}
+
 fn load_config() -> color_eyre::Result<Config> {
     let config_path = config_path()?;
     let content = fs::read_to_string(&config_path)?;
     let config = toml::from_str::<Config>(&content)?;
 
     Ok(config)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_persists_within_a_test_and_stays_isolated_between_threads() {
+        let mut config = Config::load_or_create().unwrap();
+        config.set_theme(ThemeVariant::Framework).unwrap();
+        let path = config_path().unwrap();
+
+        assert_eq!(
+            Config::load_or_create().unwrap().theme,
+            ThemeVariant::Framework
+        );
+
+        let other_path = std::thread::spawn(|| {
+            assert_eq!(
+                Config::load_or_create().unwrap().theme,
+                ThemeVariant::Default
+            );
+            config_path().unwrap()
+        })
+        .join()
+        .unwrap();
+
+        assert_ne!(other_path, path);
+        assert!(!other_path.exists());
+        assert_eq!(
+            Config::load_or_create().unwrap().theme,
+            ThemeVariant::Framework
+        );
+    }
 }

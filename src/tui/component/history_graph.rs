@@ -8,7 +8,7 @@ use ratatui::{
     widgets::Widget,
 };
 
-use crate::tui::graph_style::GraphStyle;
+use crate::tui::{graph_style::GraphStyle, theme::GraphGradient};
 
 const HISTORY_SIZE: usize = 200;
 const BRAILLE_UP: [&str; 9] = [" ", "⡀", "⣀", "⣄", "⣤", "⣦", "⣶", "⣷", "⣿"];
@@ -82,10 +82,10 @@ impl HistoryGraph {
     }
 
     // The widget borrows the samples so styling a draw does not copy or alter history.
-    pub fn bars(&self, color: Color) -> Bars<'_> {
+    pub fn bars(&self, gradient: GraphGradient) -> Bars<'_> {
         Bars {
             graph: self,
-            color,
+            gradient,
             mirrored: false,
             style: GraphStyle::default(),
             scale_label: None,
@@ -95,7 +95,7 @@ impl HistoryGraph {
 
 pub struct Bars<'a> {
     graph: &'a HistoryGraph,
-    color: Color,
+    gradient: GraphGradient,
     mirrored: bool,
     style: GraphStyle,
     scale_label: Option<Span<'static>>,
@@ -120,7 +120,7 @@ impl Bars<'_> {
         }
     }
 
-    fn draw_dot(&self, area: Rect, buf: &mut Buffer, x: u16, steps: u32) {
+    fn draw_dot(&self, area: Rect, buf: &mut Buffer, x: u16, steps: u32, color: Color) {
         // Draw only the tip, with zero represented by a dot at the baseline.
         let tip = steps.saturating_sub(1);
         let row = (tip / STEPS_PER_CELL) as u16;
@@ -128,7 +128,7 @@ impl Bars<'_> {
         let glyphs = if self.mirrored { DOTS_DOWN } else { DOTS_UP };
 
         if let Some(cell) = buf.cell_mut((x, self.row(area, row))) {
-            cell.set_symbol(glyphs[dot]).set_fg(self.color);
+            cell.set_symbol(glyphs[dot]).set_fg(color);
         }
     }
 
@@ -144,7 +144,20 @@ impl Bars<'_> {
         ((scaled + upper_bound / 2) / upper_bound) as u32
     }
 
-    fn draw_filled_column(&self, area: Rect, buf: &mut Buffer, x: u16, mut steps: u32) {
+    fn sample_color(&self, sample: u32) -> Color {
+        let upper_bound = self.graph.upper_bound;
+        let percent = u64::from(sample.min(upper_bound)) * 100 / u64::from(upper_bound);
+        self.gradient.color_at(percent as u8)
+    }
+
+    fn draw_filled_column(
+        &self,
+        area: Rect,
+        buf: &mut Buffer,
+        x: u16,
+        sample: u32,
+        mut steps: u32,
+    ) {
         let glyphs = match self.style {
             GraphStyle::Blocks => BLOCKS_UP,
             _ if self.mirrored => BRAILLE_DOWN,
@@ -157,15 +170,21 @@ impl Bars<'_> {
             }
 
             let fill = steps.min(STEPS_PER_CELL);
+            let color = if area.height == 1 {
+                self.sample_color(sample)
+            } else {
+                let percent = u32::from(offset) * 100 / u32::from(area.height - 1);
+                self.gradient.color_at(percent as u8)
+            };
             if let Some(cell) = buf.cell_mut((x, self.row(area, offset))) {
                 if self.style == GraphStyle::Blocks && self.mirrored && fill < STEPS_PER_CELL {
                     // A lower block in the background color leaves the filled top visible.
                     let background = cell.bg;
                     cell.set_symbol(glyphs[(STEPS_PER_CELL - fill) as usize])
                         .set_fg(background)
-                        .set_bg(self.color);
+                        .set_bg(color);
                 } else {
-                    cell.set_symbol(glyphs[fill as usize]).set_fg(self.color);
+                    cell.set_symbol(glyphs[fill as usize]).set_fg(color);
                 }
             }
             steps -= fill;
@@ -186,9 +205,11 @@ impl Widget for Bars<'_> {
             if let Some(sample) = sample {
                 let steps = self.sample_steps(*sample, area.height);
                 match self.style {
-                    GraphStyle::Dots => self.draw_dot(area, buf, x, steps),
+                    GraphStyle::Dots => {
+                        self.draw_dot(area, buf, x, steps, self.sample_color(*sample));
+                    }
                     GraphStyle::Braille | GraphStyle::Blocks => {
-                        self.draw_filled_column(area, buf, x, steps);
+                        self.draw_filled_column(area, buf, x, *sample, steps);
                     }
                 }
             }
@@ -210,6 +231,7 @@ impl Widget for Bars<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tui::theme::Theme;
 
     #[test]
     fn expands_immediately_and_shrinks_after_five_low_samples() {
@@ -227,10 +249,14 @@ mod tests {
 
         let area = Rect::new(0, 0, 6, 1);
         let mut buf = Buffer::empty(area);
-        graph.bars(Color::Red).render(area, &mut buf);
+        graph
+            .bars(Theme::default().temperature_graph)
+            .render(area, &mut buf);
 
         let symbols: Vec<_> = (0..area.width).map(|x| buf[(x, 0)].symbol()).collect();
         assert_eq!(symbols, ["⣿", "⣶", "⣷", "⣶", "⣶", "⣶"]);
+        assert_eq!(buf[(0, 0)].fg, Color::Indexed(124));
+        assert_eq!(buf[(5, 0)].fg, Color::Indexed(9));
     }
 
     #[test]
@@ -260,10 +286,13 @@ mod tests {
         let mut buf = Buffer::empty(area);
         buf[(1, 0)].set_bg(Color::Black);
 
-        graph.bars(Color::Red).mirrored().render(area, &mut buf);
+        graph
+            .bars(Theme::default().temperature_graph)
+            .mirrored()
+            .render(area, &mut buf);
 
         assert_eq!(buf[(1, 0)].symbol(), "⠋");
-        assert_eq!(buf[(1, 0)].fg, Color::Red);
+        assert_eq!(buf[(1, 0)].fg, Color::Indexed(217));
         assert_eq!(buf[(1, 0)].bg, Color::Black);
         assert_eq!(buf[(1, 1)].symbol(), " ");
         assert_eq!(buf[(0, 0)].symbol(), " ");
@@ -279,14 +308,39 @@ mod tests {
         let mut buf = Buffer::empty(area);
 
         graph
-            .bars(Color::Red)
+            .bars(Theme::default().temperature_graph)
             .with_style(GraphStyle::Dots)
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 1)].symbol(), "⣀");
+        assert_eq!(buf[(0, 1)].fg, Color::Indexed(217));
         assert_eq!(buf[(1, 1)].symbol(), " ");
         assert_eq!(buf[(2, 0)].symbol(), "⠤");
+        assert_eq!(buf[(2, 0)].fg, Color::Indexed(124));
         assert_eq!(buf[(2, 1)].symbol(), " ");
+    }
+
+    #[test]
+    fn filled_bars_shade_each_row_by_distance_from_the_baseline() {
+        let mut graph = HistoryGraph::new(24, 1);
+        graph.push(Some(13));
+        graph.push(Some(24));
+        let area = Rect::new(0, 0, 2, 3);
+
+        for style in [GraphStyle::Braille, GraphStyle::Blocks] {
+            let mut buf = Buffer::empty(area);
+            graph
+                .bars(Theme::default().temperature_graph)
+                .with_style(style)
+                .render(area, &mut buf);
+
+            assert_eq!(buf[(0, 0)].symbol(), " ");
+            assert_ne!(buf[(0, 1)].symbol(), buf[(1, 1)].symbol());
+            assert_eq!(buf[(0, 1)].fg, Color::Indexed(9));
+            assert_eq!(buf[(1, 1)].fg, Color::Indexed(9));
+            assert_eq!(buf[(1, 0)].fg, Color::Indexed(124));
+            assert_eq!(buf[(1, 2)].fg, Color::Indexed(217));
+        }
     }
 
     #[test]
@@ -298,15 +352,16 @@ mod tests {
         buf[(0, 1)].set_bg(Color::Black);
 
         graph
-            .bars(Color::Red)
+            .bars(Theme::default().temperature_graph)
             .with_style(GraphStyle::Blocks)
             .mirrored()
             .render(area, &mut buf);
 
         assert_eq!(buf[(0, 0)].symbol(), "█");
+        assert_eq!(buf[(0, 0)].fg, Color::Indexed(217));
         assert_eq!(buf[(0, 1)].symbol(), "▆");
         assert_eq!(buf[(0, 1)].fg, Color::Black);
-        assert_eq!(buf[(0, 1)].bg, Color::Red);
+        assert_eq!(buf[(0, 1)].bg, Color::Indexed(124));
     }
 
     #[test]
@@ -321,7 +376,7 @@ mod tests {
             let area = Rect::new(2, 1, width, 2);
             let mut buf = Buffer::empty(area);
             graph
-                .bars(Color::Red)
+                .bars(Theme::default().temperature_graph)
                 .with_style(GraphStyle::Blocks)
                 .mirrored()
                 .with_scale_label("16 A".into(), label_style)
@@ -336,7 +391,7 @@ mod tests {
                 assert_eq!(buf[(5, 2)].symbol(), "A");
             } else {
                 assert_eq!(buf[(2, 2)].symbol(), "▆");
-                assert_eq!(buf[(2, 2)].bg, Color::Red);
+                assert_eq!(buf[(2, 2)].bg, Color::Indexed(124));
             }
         }
     }

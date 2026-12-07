@@ -224,10 +224,10 @@ impl Theme {
             bar_background: Color::Indexed(0),
             highlighted_text: Color::Indexed(4),
             informative_text: Color::Indexed(5),
-            charge_voltage_graph: GraphGradient::indexed(105, 12, 26),
-            charge_current_graph: GraphGradient::indexed(229, 11, 178),
-            temperature_graph: GraphGradient::indexed(210, 9, 160),
-            fan_rpm_graph: GraphGradient::indexed(167, 1, 52),
+            charge_voltage_graph: GraphGradient::indexed(153, 12, 26),
+            charge_current_graph: GraphGradient::indexed(230, 11, 94),
+            temperature_graph: GraphGradient::indexed(217, 9, 124),
+            fan_rpm_graph: GraphGradient::indexed(210, 1, 52),
         }
     }
 
@@ -245,10 +245,10 @@ impl Theme {
             bar_background: Color::from_str("#363636").unwrap(),
             highlighted_text: Color::from_str("#AEC2C9").unwrap(),
             informative_text: Color::from_str("#9481D8").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xAE9FE1, 0x9481D8, 0x796AB1),
-            charge_current_graph: GraphGradient::rgb(0xFDCE7D, 0xFDBE54, 0xCF9C45),
-            temperature_graph: GraphGradient::rgb(0xFF9270, 0xFF7043, 0xD15C37),
-            fan_rpm_graph: GraphGradient::rgb(0xCE6646, 0xBF360C, 0xAE310B),
+            charge_voltage_graph: GraphGradient::rgb(0xCFC6ED, 0x9481D8, 0x594D82),
+            charge_current_graph: GraphGradient::rgb(0xFEE2B2, 0xFDBE54, 0x725626),
+            temperature_graph: GraphGradient::rgb(0xFFBFAA, 0xFF7043, 0x8C3E25),
+            fan_rpm_graph: GraphGradient::rgb(0xE2A592, 0xBF360C, 0x9F2D0A),
         }
     }
 
@@ -266,10 +266,10 @@ impl Theme {
             bar_background: Color::from_str("#CFCFDE").unwrap(),
             highlighted_text: Color::from_str("#036A96").unwrap(),
             informative_text: Color::from_str("#644AC9").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x806BD3, 0x644AC9, 0x4C3899),
-            charge_current_graph: GraphGradient::rgb(0x9A883F, 0x846E15, 0x645410),
-            temperature_graph: GraphGradient::rgb(0xD45D50, 0xCB3A2A, 0x9A2C20),
-            fan_rpm_graph: GraphGradient::rgb(0xB1544A, 0xA02E22, 0x7A231A),
+            charge_voltage_graph: GraphGradient::rgb(0xB0A3E3, 0x644AC9, 0x2D215A),
+            charge_current_graph: GraphGradient::rgb(0xB8AB77, 0x846E15, 0x3B3209),
+            temperature_graph: GraphGradient::rgb(0xE3978E, 0xCB3A2A, 0x5B1A13),
+            fan_rpm_graph: GraphGradient::rgb(0xD39F99, 0xA02E22, 0x48150F),
         }
     }
 
@@ -287,10 +287,10 @@ impl Theme {
             bar_background: Color::from_str("#303446").unwrap(),
             highlighted_text: Color::from_str("#8CAAEE").unwrap(),
             informative_text: Color::from_str("#CA9EE6").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xA8BEF2, 0x8CAAEE, 0x738BC3),
-            charge_current_graph: GraphGradient::rgb(0xEBD5AB, 0xE5C890, 0xBCA476),
-            temperature_graph: GraphGradient::rgb(0xF3B697, 0xEF9F76, 0xC48261),
-            fan_rpm_graph: GraphGradient::rgb(0xCE9E85, 0xBF7F5E, 0x9D684D),
+            charge_voltage_graph: GraphGradient::rgb(0xCBD9F7, 0x8CAAEE, 0x4C5C81),
+            charge_current_graph: GraphGradient::rgb(0xF3E6CD, 0xE5C890, 0x675A41),
+            temperature_graph: GraphGradient::rgb(0xF8D4C1, 0xEF9F76, 0x7C533D),
+            fan_rpm_graph: GraphGradient::rgb(0xE2C5B7, 0xBF7F5E, 0x7C533D),
         }
     }
 
@@ -308,10 +308,10 @@ impl Theme {
             bar_background: Color::from_str("#EFF1F5").unwrap(),
             highlighted_text: Color::from_str("#1e66f5").unwrap(),
             informative_text: Color::from_str("#8839EF").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x3978F6, 0x1E66F5, 0x174EBA),
-            charge_current_graph: GraphGradient::rgb(0xE29831, 0xDF8E1D, 0xA96C16),
-            temperature_graph: GraphGradient::rgb(0xDA3A5D, 0xD20F39, 0xA00B2B),
-            fan_rpm_graph: GraphGradient::rgb(0xB83854, 0xA80C2E, 0x800923),
+            charge_voltage_graph: GraphGradient::rgb(0x6495F8, 0x1E66F5, 0x0E2E6E),
+            charge_current_graph: GraphGradient::rgb(0xDF8E1D, 0xDF8E1D, 0x64400D),
+            temperature_graph: GraphGradient::rgb(0xE5748C, 0xD20F39, 0x5E071A),
+            fan_rpm_graph: GraphGradient::rgb(0xD17E90, 0xA80C2E, 0x4C0515),
         }
     }
 
@@ -329,10 +329,10 @@ impl Theme {
             bar_background: Color::from_str("#24273A").unwrap(),
             highlighted_text: Color::from_str("#8AADF4").unwrap(),
             informative_text: Color::from_str("#C6A0F6").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xA6C1F7, 0x8AADF4, 0x718EC8),
-            charge_current_graph: GraphGradient::rgb(0xF2DEB6, 0xEED49F, 0xC3AE82),
-            temperature_graph: GraphGradient::rgb(0xF7BE9E, 0xF5A97F, 0xC98B68),
-            fan_rpm_graph: GraphGradient::rgb(0xD2A48B, 0xC48766, 0xA16F54),
+            charge_voltage_graph: GraphGradient::rgb(0xCADAFA, 0x8AADF4, 0x425375),
+            charge_current_graph: GraphGradient::rgb(0xF7ECD4, 0xEED49F, 0x6B5F48),
+            temperature_graph: GraphGradient::rgb(0xFAD8C5, 0xF5A97F, 0x6E4C39),
+            fan_rpm_graph: GraphGradient::rgb(0xE4C9BA, 0xC48766, 0x6C4A38),
         }
     }
 
@@ -350,10 +350,10 @@ impl Theme {
             bar_background: Color::from_str("#1E1E2E").unwrap(),
             highlighted_text: Color::from_str("#89B4FA").unwrap(),
             informative_text: Color::from_str("#CBA6F7").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xA5C6FB, 0x89B4FA, 0x7094CD),
-            charge_current_graph: GraphGradient::rgb(0xFAE9C2, 0xF9E2AF, 0xCCB990),
-            temperature_graph: GraphGradient::rgb(0xFBC5A4, 0xFAB387, 0xCD936F),
-            fan_rpm_graph: GraphGradient::rgb(0xD5AA8F, 0xC88F6C, 0xA47559),
+            charge_voltage_graph: GraphGradient::rgb(0xCADDFD, 0x89B4FA, 0x3E5170),
+            charge_current_graph: GraphGradient::rgb(0xFCF2DB, 0xF9E2AF, 0x70664F),
+            temperature_graph: GraphGradient::rgb(0xFDDDC9, 0xFAB387, 0x70513D),
+            fan_rpm_graph: GraphGradient::rgb(0xE6CDBD, 0xC88F6C, 0x644836),
         }
     }
 
@@ -371,10 +371,10 @@ impl Theme {
             bar_background: Color::from_str("#44475A").unwrap(),
             highlighted_text: Color::from_str("#8BE9FD").unwrap(),
             informative_text: Color::from_str("#BD93F9").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xA7EEFD, 0x8BE9FD, 0x72BFCF),
-            charge_current_graph: GraphGradient::rgb(0xF4FBA8, 0xF1FA8C, 0xC6CD73),
-            temperature_graph: GraphGradient::rgb(0xFF7E7E, 0xFF5555, 0xD14646),
-            fan_rpm_graph: GraphGradient::rgb(0xD87171, 0xCC4444, 0xBA3E3E),
+            charge_voltage_graph: GraphGradient::rgb(0xCBF5FE, 0x8BE9FD, 0x3F6972),
+            charge_current_graph: GraphGradient::rgb(0xF9FDCB, 0xF1FA8C, 0x6C703F),
+            temperature_graph: GraphGradient::rgb(0xFFB2B2, 0xFF5555, 0xA83838),
+            fan_rpm_graph: GraphGradient::rgb(0xE8ABAB, 0xCC4444, 0xA73838),
         }
     }
 
@@ -392,10 +392,10 @@ impl Theme {
             bar_background: Color::from_str("#0E450B").unwrap(),
             highlighted_text: Color::from_str("#9A9E3F").unwrap(),
             informative_text: Color::from_str("#9A9E3F").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xB2B56D, 0x9A9E3F, 0x7E8234),
-            charge_current_graph: GraphGradient::rgb(0xB2B56D, 0x9A9E3F, 0x7E8234),
-            temperature_graph: GraphGradient::rgb(0xB2B56D, 0x9A9E3F, 0x7E8234),
-            fan_rpm_graph: GraphGradient::rgb(0x9B9D63, 0x7B7E32, 0x70732E),
+            charge_voltage_graph: GraphGradient::rgb(0xD2D3A9, 0x9A9E3F, 0x5C5F26),
+            charge_current_graph: GraphGradient::rgb(0xD2D3A9, 0x9A9E3F, 0x5C5F26),
+            temperature_graph: GraphGradient::rgb(0xD2D3A9, 0x9A9E3F, 0x5C5F26),
+            fan_rpm_graph: GraphGradient::rgb(0xC4C5A3, 0x7B7E32, 0x5C5E26),
         }
     }
 
@@ -413,10 +413,10 @@ impl Theme {
             bar_background: Color::from_str("#262C36").unwrap(),
             highlighted_text: Color::from_str("#9EECFF").unwrap(),
             informative_text: Color::from_str("#FF80D2").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x5592F0, 0x1F6FEB, 0x1C65D6),
-            charge_current_graph: GraphGradient::rgb(0xDEFB67, 0xD3FA37, 0xADCD2D),
-            temperature_graph: GraphGradient::rgb(0xFFA96E, 0xFF8E40, 0xD17434),
-            fan_rpm_graph: GraphGradient::rgb(0xD89364, 0xCC7133, 0xA75D2A),
+            charge_voltage_graph: GraphGradient::rgb(0x9ABEF6, 0x1F6FEB, 0x1858BA),
+            charge_current_graph: GraphGradient::rgb(0xEBFDA5, 0xD3FA37, 0x5F7019),
+            temperature_graph: GraphGradient::rgb(0xFFCCA9, 0xFF8E40, 0x8A4D23),
+            fan_rpm_graph: GraphGradient::rgb(0xE8BFA3, 0xCC7133, 0x894C22),
         }
     }
 
@@ -434,10 +434,10 @@ impl Theme {
             bar_background: Color::from_str("#F6F8FA").unwrap(),
             highlighted_text: Color::from_str("#212183").unwrap(),
             informative_text: Color::from_str("#8342FA").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x3584E1, 0x0969DA, 0x0750A6),
-            charge_current_graph: GraphGradient::rgb(0xDEA60F, 0xDB9D00, 0xA67700),
-            temperature_graph: GraphGradient::rgb(0x8A562E, 0x703100, 0x552500),
-            fan_rpm_graph: GraphGradient::rgb(0x784E2E, 0x5A2700, 0x441E00),
+            charge_voltage_graph: GraphGradient::rgb(0x82B2EC, 0x0969DA, 0x042F62),
+            charge_current_graph: GraphGradient::rgb(0xDEA514, 0xDB9D00, 0x634700),
+            temperature_graph: GraphGradient::rgb(0xBFA28C, 0x703100, 0x321600),
+            fan_rpm_graph: GraphGradient::rgb(0xB59E8C, 0x5A2700, 0x281200),
         }
     }
 
@@ -455,10 +455,10 @@ impl Theme {
             bar_background: Color::from_str("#504945").unwrap(),
             highlighted_text: Color::from_str("#83A598").unwrap(),
             informative_text: Color::from_str("#D3869B").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x72A2A5, 0x458588, 0x3F7A7D),
-            charge_current_graph: GraphGradient::rgb(0xFBCD61, 0xFABD2F, 0xCD9B27),
-            temperature_graph: GraphGradient::rgb(0xFE9E50, 0xFE8019, 0xD06914),
-            fan_rpm_graph: GraphGradient::rgb(0xD78B4C, 0xCB6614, 0xB15911),
+            charge_voltage_graph: GraphGradient::rgb(0xABC8C9, 0x458588, 0x346466),
+            charge_current_graph: GraphGradient::rgb(0xFDE1A1, 0xFABD2F, 0x765916),
+            temperature_graph: GraphGradient::rgb(0xFFC698, 0xFE8019, 0x91490E),
+            fan_rpm_graph: GraphGradient::rgb(0xE8BA95, 0xCB6614, 0x92490E),
         }
     }
 
@@ -476,10 +476,10 @@ impl Theme {
             bar_background: Color::from_str("#D5C4A1").unwrap(),
             highlighted_text: Color::from_str("#076678").unwrap(),
             informative_text: Color::from_str("#8F3F71").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x669B9D, 0x458588, 0x346567),
-            charge_current_graph: GraphGradient::rgb(0xC08B37, 0xB57614, 0x8A5A0F),
-            temperature_graph: GraphGradient::rgb(0xBD5D30, 0xAF3A03, 0x852C02),
-            fan_rpm_graph: GraphGradient::rgb(0xA15430, 0x8C2E02, 0x6A2302),
+            charge_voltage_graph: GraphGradient::rgb(0x8EB5B6, 0x458588, 0x1F3C3D),
+            charge_current_graph: GraphGradient::rgb(0xD0A769, 0xB57614, 0x513509),
+            temperature_graph: GraphGradient::rgb(0xD9A289, 0xAF3A03, 0x4F1A01),
+            fan_rpm_graph: GraphGradient::rgb(0xCBA18D, 0x8C2E02, 0x3F1501),
         }
     }
 
@@ -497,10 +497,10 @@ impl Theme {
             bar_background: Color::from_str("#000000").unwrap(),
             highlighted_text: Color::from_str("#FFFFFF").unwrap(),
             informative_text: Color::from_str("#FFFFFF").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xFFFFFF, 0xFFFFFF, 0xD1D1D1),
-            charge_current_graph: GraphGradient::rgb(0xFFFFFF, 0xFFFFFF, 0xD1D1D1),
-            temperature_graph: GraphGradient::rgb(0xFFFFFF, 0xFFFFFF, 0xD1D1D1),
-            fan_rpm_graph: GraphGradient::rgb(0xD8D8D8, 0xCCCCCC, 0xA7A7A7),
+            charge_voltage_graph: GraphGradient::rgb(0xFFFFFF, 0xFFFFFF, 0x737373),
+            charge_current_graph: GraphGradient::rgb(0xFFFFFF, 0xFFFFFF, 0x737373),
+            temperature_graph: GraphGradient::rgb(0xFFFFFF, 0xFFFFFF, 0x737373),
+            fan_rpm_graph: GraphGradient::rgb(0xE8E8E8, 0xCCCCCC, 0x5C5C5C),
         }
     }
 
@@ -518,10 +518,10 @@ impl Theme {
             bar_background: Color::from_str("#FFFFFF").unwrap(),
             highlighted_text: Color::from_str("#000000").unwrap(),
             informative_text: Color::from_str("#000000").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0x2E2E2E, 0x000000, 0x000000),
-            charge_current_graph: GraphGradient::rgb(0x2E2E2E, 0x000000, 0x000000),
-            temperature_graph: GraphGradient::rgb(0x2E2E2E, 0x000000, 0x000000),
-            fan_rpm_graph: GraphGradient::rgb(0x585858, 0x333333, 0x272727),
+            charge_voltage_graph: GraphGradient::rgb(0x8C8C8C, 0x000000, 0x000000),
+            charge_current_graph: GraphGradient::rgb(0x8C8C8C, 0x000000, 0x000000),
+            temperature_graph: GraphGradient::rgb(0x8C8C8C, 0x000000, 0x000000),
+            fan_rpm_graph: GraphGradient::rgb(0xA3A3A3, 0x333333, 0x171717),
         }
     }
 
@@ -539,10 +539,10 @@ impl Theme {
             bar_background: Color::from_str("#373138").unwrap(),
             highlighted_text: Color::from_str("#77DCE8").unwrap(),
             informative_text: Color::from_str("#AB9DF2").unwrap(),
-            charge_voltage_graph: GraphGradient::rgb(0xBFB5F5, 0xAB9DF2, 0x8C81C6),
-            charge_current_graph: GraphGradient::rgb(0xFFE18B, 0xFFD866, 0xD1B154),
-            temperature_graph: GraphGradient::rgb(0xFF87A5, 0xFF6188, 0xD15070),
-            fan_rpm_graph: GraphGradient::rgb(0xD87890, 0xCC4E6D, 0xA74059),
+            charge_voltage_graph: GraphGradient::rgb(0xD9D3F9, 0xAB9DF2, 0x504A72),
+            charge_current_graph: GraphGradient::rgb(0xFFEDBA, 0xFFD866, 0x73612E),
+            temperature_graph: GraphGradient::rgb(0xFFB8C9, 0xFF6188, 0x853247),
+            fan_rpm_graph: GraphGradient::rgb(0xE8AFBD, 0xCC4E6D, 0x853347),
         }
     }
 }
@@ -567,7 +567,7 @@ mod tests {
     fn default_graph_gradient_uses_indexed_color_bands() {
         let gradient = Theme::default().charge_voltage_graph;
 
-        assert_eq!(gradient.color_at(24), Color::Indexed(105));
+        assert_eq!(gradient.color_at(24), Color::Indexed(153));
         assert_eq!(gradient.color_at(25), Color::Indexed(12));
         assert_eq!(gradient.color_at(74), Color::Indexed(12));
         assert_eq!(gradient.color_at(75), Color::Indexed(26));

@@ -12,6 +12,7 @@ pub struct FrameworkInfo {
     pub charge_percentage: Option<u32>,
     pub charger_voltage: Option<u32>,
     pub charger_current: Option<u32>,
+    pub battery_power_watts: Option<f64>,
     pub design_capacity: Option<u32>,
     pub last_full_charge_capacity: Option<u32>,
     pub cycle_count: Option<u32>,
@@ -51,6 +52,7 @@ impl FrameworkInfo {
             charge_percentage: charge_percentage(power),
             charger_voltage: charger_voltage(power),
             charger_current: charger_current(power),
+            battery_power_watts: battery_power_watts(power),
             design_capacity: design_capacity(power),
             last_full_charge_capacity: last_full_charge_capacity(power),
             cycle_count: cycle_count(power),
@@ -152,6 +154,21 @@ fn charger_current(power: &Option<PowerInfo>) -> Option<u32> {
     power
         .as_ref()
         .and_then(|power| power.battery.as_ref().map(|battery| battery.present_rate))
+}
+
+fn battery_power_watts(power: &Option<PowerInfo>) -> Option<f64> {
+    let battery = power.as_ref()?.battery.as_ref()?;
+
+    match (battery.charging, battery.discharging, battery.present_rate) {
+        (false, false, 0) => Some(0.0),
+        (_, _, 0) => None,
+        (true, false, _) | (false, true, _) if battery.present_voltage > 0 => {
+            let watts =
+                f64::from(battery.present_voltage) * f64::from(battery.present_rate) / 1_000_000.0;
+            Some(if battery.charging { watts } else { -watts })
+        }
+        _ => None,
+    }
 }
 
 fn design_capacity(power: &Option<PowerInfo>) -> Option<u32> {

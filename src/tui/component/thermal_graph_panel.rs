@@ -264,24 +264,34 @@ impl ThermalGraphPanelComponent {
         let label_style = Style::new().fg(theme.text).bg(theme.background);
 
         if let Some(selected) = self.selected_fan {
-            let history = &self.fans[&selected].history;
+            let fan = &self.fans[&selected];
+            let history = &fan.history;
+            let peak = fan
+                .max_rpm
+                .map_or_else(|| "N/A".into(), |rpm| format!("Max {rpm} RPM"));
             frame.render_widget(
                 history
                     .bars(theme.fan_rpm_graph)
                     .with_style(self.style)
-                    .with_scale_label(format!("{} RPM", history.upper_bound()), label_style),
+                    .with_scale_label(format!("{} RPM", history.upper_bound()), label_style)
+                    .with_custom_label(peak, label_style),
                 fan_area,
             );
         }
 
         if let Some(selected) = self.selected_sensor {
-            let history = &self.temperatures[selected].history;
+            let sensor = &self.temperatures[selected];
+            let history = &sensor.history;
+            let peak = sensor
+                .max_temperature
+                .map_or_else(|| "N/A".into(), |temp| format!("Max {temp} °C"));
             frame.render_widget(
                 history
                     .bars(theme.temperature_graph)
                     .with_style(self.style)
                     .mirrored()
-                    .with_scale_label(format!("{} °C", history.upper_bound()), label_style),
+                    .with_scale_label(format!("{} °C", history.upper_bound()), label_style)
+                    .with_custom_label(peak, label_style),
                 temp_area,
             );
         }
@@ -291,6 +301,7 @@ impl ThermalGraphPanelComponent {
 #[cfg(test)]
 mod tests {
     use framework_lib::power::{TempSensorInfo, ThermalInfo};
+    use ratatui::{backend::TestBackend, style::Modifier, Terminal};
 
     use super::*;
 
@@ -416,5 +427,46 @@ mod tests {
         new_session.record_sample(&info);
         assert_eq!(new_session.fans[&1].max_rpm, Some(1_800));
         assert_eq!(new_session.temperatures[0].max_temperature, Some(65));
+    }
+
+    #[test]
+    fn renders_selected_session_peaks_on_the_right() {
+        use framework_lib::power::FanInfo;
+
+        let mut graph = ThermalGraphPanelComponent::default();
+        let mut info = snapshot(&[(0, "CPU", 87), (1, "Memory", 40)]);
+        let thermal = info.thermal.as_mut().unwrap();
+        thermal.sensors[1].temp = TempSensor::Error;
+        thermal.fans = vec![
+            FanInfo {
+                index: 0,
+                name: "First Fan".into(),
+                speed: FanSpeed::Rpm(4_200),
+            },
+            FanInfo {
+                index: 1,
+                name: "Second Fan".into(),
+                speed: FanSpeed::Stalled,
+            },
+        ];
+        graph.record_sample(&info);
+
+        let mut terminal = Terminal::new(TestBackend::new(40, 4)).unwrap();
+        for (fan_label, temp_label) in [("Max 4200 RPM", "Max 87 °C"), ("N/A", "N/A")] {
+            terminal
+                .draw(|frame| graph.render(frame, frame.area(), &Theme::default()))
+                .unwrap();
+            let buffer = terminal.backend().buffer();
+            for (row, label) in [(0, fan_label), (3, temp_label)] {
+                let start = 40 - label.chars().count() as u16;
+                let readout = (start..40)
+                    .map(|column| buffer[(column, row)].symbol())
+                    .collect::<String>();
+                assert_eq!(readout, label);
+                assert!(buffer[(39, row)].modifier.contains(Modifier::DIM));
+            }
+            graph.cycle_fan_right();
+            graph.cycle_temperature_down();
+        }
     }
 }

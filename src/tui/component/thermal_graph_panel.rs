@@ -19,11 +19,28 @@ const FAN_SCALE_STEP_RPM: u32 = 100;
 const TEMP_SCALE_FLOOR_CELSIUS: u32 = 2;
 const TEMP_SCALE_STEP_CELSIUS: u32 = 5;
 
+#[derive(Default)]
+struct SessionAverage {
+    sum: u64,
+    count: u64,
+}
+
+impl SessionAverage {
+    fn record(&mut self, value: u64) {
+        self.sum += value;
+        self.count += 1;
+    }
+
+    fn rounded(&self) -> Option<u64> {
+        (self.sum + self.count / 2).checked_div(self.count)
+    }
+}
+
 pub struct FanSeries {
     pub name: String,
     pub speed: Option<FanSpeed>,
     present: bool,
-    max_rpm: Option<u16>,
+    avg: SessionAverage,
     history: HistoryGraph,
 }
 
@@ -32,7 +49,7 @@ pub struct TemperatureSeries {
     pub name: String,
     pub reading: Option<u8>,
     present: bool,
-    max_temperature: Option<u8>,
+    avg: SessionAverage,
     history: HistoryGraph,
 }
 
@@ -163,7 +180,7 @@ impl ThermalGraphPanelComponent {
                 name: fan.name.clone(),
                 speed: None,
                 present: true,
-                max_rpm: None,
+                avg: SessionAverage::default(),
                 history: HistoryGraph::new(FAN_SCALE_FLOOR_RPM, FAN_SCALE_STEP_RPM),
             });
             series.name.clone_from(&fan.name);
@@ -174,7 +191,7 @@ impl ThermalGraphPanelComponent {
         for fan in self.fans.values_mut() {
             let rpm = match fan.speed {
                 Some(FanSpeed::Rpm(rpm)) => {
-                    fan.max_rpm = fan.max_rpm.max(Some(rpm));
+                    fan.avg.record(u64::from(rpm));
                     Some(u32::from(rpm))
                 }
                 _ => None,
@@ -213,7 +230,7 @@ impl ThermalGraphPanelComponent {
                             name: sensor.name.clone(),
                             reading: None,
                             present: false,
-                            max_temperature: None,
+                            avg: SessionAverage::default(),
                             history: HistoryGraph::new(
                                 TEMP_SCALE_FLOOR_CELSIUS,
                                 TEMP_SCALE_STEP_CELSIUS,
@@ -226,7 +243,7 @@ impl ThermalGraphPanelComponent {
                 series.present = true;
                 if let TempSensor::Ok(temp) = sensor.temp {
                     series.reading = Some(temp);
-                    series.max_temperature = series.max_temperature.max(Some(temp));
+                    series.avg.record(u64::from(temp));
                 }
             }
         }
@@ -266,15 +283,16 @@ impl ThermalGraphPanelComponent {
         if let Some(selected) = self.selected_fan {
             let fan = &self.fans[&selected];
             let history = &fan.history;
-            let peak = fan
-                .max_rpm
-                .map_or_else(|| "N/A".into(), |rpm| format!("Max {rpm} RPM"));
+            let average = fan
+                .avg
+                .rounded()
+                .map_or_else(|| "N/A".into(), |rpm| format!("Avg {rpm} RPM"));
             frame.render_widget(
                 history
                     .bars(theme.fan_rpm_graph)
                     .with_style(self.style)
                     .with_scale_label(format!("{} RPM", history.upper_bound()), label_style)
-                    .with_custom_label(peak, label_style),
+                    .with_custom_label(average, label_style),
                 fan_area,
             );
         }
@@ -282,16 +300,17 @@ impl ThermalGraphPanelComponent {
         if let Some(selected) = self.selected_sensor {
             let sensor = &self.temperatures[selected];
             let history = &sensor.history;
-            let peak = sensor
-                .max_temperature
-                .map_or_else(|| "N/A".into(), |temp| format!("Max {temp} °C"));
+            let average = sensor
+                .avg
+                .rounded()
+                .map_or_else(|| "N/A".into(), |temp| format!("Avg {temp} °C"));
             frame.render_widget(
                 history
                     .bars(theme.temperature_graph)
                     .with_style(self.style)
                     .mirrored()
                     .with_scale_label(format!("{} °C", history.upper_bound()), label_style)
-                    .with_custom_label(peak, label_style),
+                    .with_custom_label(average, label_style),
                 temp_area,
             );
         }
@@ -389,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn tracks_session_peaks_for_each_source_through_failed_polls() {
+    fn tracks_session_averages_for_each_source_through_failed_polls() {
         use framework_lib::power::FanInfo;
 
         let mut graph = ThermalGraphPanelComponent::default();
@@ -408,7 +427,7 @@ mod tests {
             },
         ];
         graph.record_sample(&info);
-        assert_eq!(graph.fans[&0].max_rpm, Some(0));
+        assert_eq!(graph.fans[&0].avg.rounded(), Some(0));
         graph.record_sample(&FrameworkInfo::default());
 
         let thermal = info.thermal.as_mut().unwrap();
@@ -418,19 +437,19 @@ mod tests {
         thermal.sensors[1].temp = TempSensor::Ok(45);
         graph.record_sample(&info);
 
-        assert_eq!(graph.fans[&0].max_rpm, Some(1_200));
-        assert_eq!(graph.fans[&1].max_rpm, Some(2_400));
-        assert_eq!(graph.temperatures[0].max_temperature, Some(80));
-        assert_eq!(graph.temperatures[1].max_temperature, Some(45));
+        assert_eq!(graph.fans[&0].avg.rounded(), Some(600));
+        assert_eq!(graph.fans[&1].avg.rounded(), Some(2_100));
+        assert_eq!(graph.temperatures[0].avg.rounded(), Some(73));
+        assert_eq!(graph.temperatures[1].avg.rounded(), Some(43));
 
         let mut new_session = ThermalGraphPanelComponent::default();
         new_session.record_sample(&info);
-        assert_eq!(new_session.fans[&1].max_rpm, Some(1_800));
-        assert_eq!(new_session.temperatures[0].max_temperature, Some(65));
+        assert_eq!(new_session.fans[&1].avg.rounded(), Some(1_800));
+        assert_eq!(new_session.temperatures[0].avg.rounded(), Some(65));
     }
 
     #[test]
-    fn renders_selected_session_peaks_on_the_right() {
+    fn renders_selected_session_averages_on_the_right() {
         use framework_lib::power::FanInfo;
 
         let mut graph = ThermalGraphPanelComponent::default();
@@ -452,7 +471,7 @@ mod tests {
         graph.record_sample(&info);
 
         let mut terminal = Terminal::new(TestBackend::new(40, 4)).unwrap();
-        for (fan_label, temp_label) in [("Max 4200 RPM", "Max 87 °C"), ("N/A", "N/A")] {
+        for (fan_label, temp_label) in [("Avg 4200 RPM", "Avg 87 °C"), ("N/A", "N/A")] {
             terminal
                 .draw(|frame| graph.render(frame, frame.area(), &Theme::default()))
                 .unwrap();

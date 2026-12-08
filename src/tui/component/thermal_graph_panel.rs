@@ -23,6 +23,7 @@ pub struct FanSeries {
     pub name: String,
     pub speed: Option<FanSpeed>,
     present: bool,
+    max_rpm: Option<u16>,
     history: HistoryGraph,
 }
 
@@ -31,6 +32,7 @@ pub struct TemperatureSeries {
     pub name: String,
     pub reading: Option<u8>,
     present: bool,
+    max_temperature: Option<u8>,
     history: HistoryGraph,
 }
 
@@ -161,6 +163,7 @@ impl ThermalGraphPanelComponent {
                 name: fan.name.clone(),
                 speed: None,
                 present: true,
+                max_rpm: None,
                 history: HistoryGraph::new(FAN_SCALE_FLOOR_RPM, FAN_SCALE_STEP_RPM),
             });
             series.name.clone_from(&fan.name);
@@ -170,7 +173,10 @@ impl ThermalGraphPanelComponent {
 
         for fan in self.fans.values_mut() {
             let rpm = match fan.speed {
-                Some(FanSpeed::Rpm(rpm)) => Some(u32::from(rpm)),
+                Some(FanSpeed::Rpm(rpm)) => {
+                    fan.max_rpm = fan.max_rpm.max(Some(rpm));
+                    Some(u32::from(rpm))
+                }
                 _ => None,
             };
             fan.history.push(rpm);
@@ -207,6 +213,7 @@ impl ThermalGraphPanelComponent {
                             name: sensor.name.clone(),
                             reading: None,
                             present: false,
+                            max_temperature: None,
                             history: HistoryGraph::new(
                                 TEMP_SCALE_FLOOR_CELSIUS,
                                 TEMP_SCALE_STEP_CELSIUS,
@@ -219,6 +226,7 @@ impl ThermalGraphPanelComponent {
                 series.present = true;
                 if let TempSensor::Ok(temp) = sensor.temp {
                     series.reading = Some(temp);
+                    series.max_temperature = series.max_temperature.max(Some(temp));
                 }
             }
         }
@@ -367,5 +375,46 @@ mod tests {
         assert_eq!(graph.selected_fan(), Some(0));
         graph.cycle_fan_left();
         assert_eq!(graph.selected_fan(), Some(2));
+    }
+
+    #[test]
+    fn tracks_session_peaks_for_each_source_through_failed_polls() {
+        use framework_lib::power::FanInfo;
+
+        let mut graph = ThermalGraphPanelComponent::default();
+        let mut info = snapshot(&[(0, "CPU", 80), (1, "Memory", 40)]);
+        let thermal = info.thermal.as_mut().unwrap();
+        thermal.fans = vec![
+            FanInfo {
+                index: 0,
+                name: "First Fan".into(),
+                speed: FanSpeed::Rpm(0),
+            },
+            FanInfo {
+                index: 1,
+                name: "Second Fan".into(),
+                speed: FanSpeed::Rpm(2_400),
+            },
+        ];
+        graph.record_sample(&info);
+        assert_eq!(graph.fans[&0].max_rpm, Some(0));
+        graph.record_sample(&FrameworkInfo::default());
+
+        let thermal = info.thermal.as_mut().unwrap();
+        thermal.fans[0].speed = FanSpeed::Rpm(1_200);
+        thermal.fans[1].speed = FanSpeed::Rpm(1_800);
+        thermal.sensors[0].temp = TempSensor::Ok(65);
+        thermal.sensors[1].temp = TempSensor::Ok(45);
+        graph.record_sample(&info);
+
+        assert_eq!(graph.fans[&0].max_rpm, Some(1_200));
+        assert_eq!(graph.fans[&1].max_rpm, Some(2_400));
+        assert_eq!(graph.temperatures[0].max_temperature, Some(80));
+        assert_eq!(graph.temperatures[1].max_temperature, Some(45));
+
+        let mut new_session = ThermalGraphPanelComponent::default();
+        new_session.record_sample(&info);
+        assert_eq!(new_session.fans[&1].max_rpm, Some(1_800));
+        assert_eq!(new_session.temperatures[0].max_temperature, Some(65));
     }
 }

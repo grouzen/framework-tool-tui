@@ -11,6 +11,7 @@ use ratatui::{
 use crate::tui::{graph_style::GraphStyle, theme::GraphGradient};
 
 const HISTORY_SIZE: usize = 200;
+const MIN_HISTORY_COLUMNS: usize = 20;
 const BRAILLE_UP: [&str; 9] = [" ", "⡀", "⣀", "⣄", "⣤", "⣦", "⣶", "⣷", "⣿"];
 const BRAILLE_DOWN: [&str; 9] = [" ", "⠁", "⠉", "⠋", "⠛", "⠟", "⠿", "⡿", "⣿"];
 const DOTS_UP: [&str; 4] = ["⣀", "⠤", "⠒", "⠉"];
@@ -89,6 +90,7 @@ impl HistoryGraph {
             mirrored: false,
             style: GraphStyle::default(),
             scale_label: None,
+            custom_label: None,
         }
     }
 }
@@ -99,6 +101,7 @@ pub struct Bars<'a> {
     mirrored: bool,
     style: GraphStyle,
     scale_label: Option<Span<'static>>,
+    custom_label: Option<Span<'static>>,
 }
 
 impl Bars<'_> {
@@ -109,6 +112,11 @@ impl Bars<'_> {
 
     pub fn with_scale_label(mut self, label: String, style: Style) -> Self {
         self.scale_label = Some(Span::styled(label, style.add_modifier(Modifier::DIM)));
+        self
+    }
+
+    pub fn with_custom_label(mut self, label: String, style: Style) -> Self {
+        self.custom_label = Some(Span::styled(label, style.add_modifier(Modifier::DIM)));
         self
     }
 
@@ -223,14 +231,22 @@ impl Widget for Bars<'_> {
             }
         }
 
+        let y = if self.mirrored {
+            area.bottom() - 1
+        } else {
+            area.top()
+        };
+
         if let Some(label) = self.scale_label {
             if label.width() <= usize::from(area.width) {
-                let y = if self.mirrored {
-                    area.bottom() - 1
-                } else {
-                    area.top()
-                };
                 buf.set_span(area.left(), y, &label, area.width);
+            }
+        }
+        if let Some(label) = self.custom_label {
+            let width = label.width().saturating_add(1);
+            if usize::from(area.width).saturating_sub(width) >= MIN_HISTORY_COLUMNS {
+                let label_width = (width - 1) as u16;
+                buf.set_span(area.right() - label_width, y, &label, label_width);
             }
         }
     }

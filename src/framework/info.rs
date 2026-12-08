@@ -1,3 +1,6 @@
+use std::collections::VecDeque;
+use std::time::Duration;
+
 use dmidecode::Structure;
 use framework_lib::chromium_ec::commands::FpLedBrightnessLevel;
 use framework_lib::power::UsbChargingType;
@@ -7,11 +10,15 @@ use framework_lib::power::{FanInfo, FanSpeed, PowerInfo, ThermalInfo};
 use framework_lib::smbios::Platform;
 use framework_lib::smbios::SmbiosStore;
 
+const CURRENT_WINDOW: Duration = Duration::from_secs(60);
+
 #[derive(Default)]
 pub struct FrameworkInfo {
     pub charge_percentage: Option<u32>,
     pub charger_voltage: Option<u32>,
     pub charger_current: Option<u32>,
+    pub battery_power_watts: Option<f64>,
+    pub battery_eta: Option<Duration>,
     pub design_capacity: Option<u32>,
     pub last_full_charge_capacity: Option<u32>,
     pub cycle_count: Option<u32>,
@@ -46,11 +53,14 @@ impl FrameworkInfo {
         pd_ports: Vec<Option<UsbPdPowerInfo>>,
         platform: Option<Platform>,
         thermal: Option<ThermalInfo>,
+        battery_currents: &VecDeque<(u32, Duration)>,
     ) -> Self {
         Self {
             charge_percentage: charge_percentage(power),
             charger_voltage: charger_voltage(power),
             charger_current: charger_current(power),
+            battery_power_watts: battery_power_watts(power),
+            battery_eta: battery_eta(battery_currents, power, charge_limit),
             design_capacity: design_capacity(power),
             last_full_charge_capacity: last_full_charge_capacity(power),
             cycle_count: cycle_count(power),
@@ -152,6 +162,54 @@ fn charger_current(power: &Option<PowerInfo>) -> Option<u32> {
     power
         .as_ref()
         .and_then(|power| power.battery.as_ref().map(|battery| battery.present_rate))
+}
+
+fn battery_power_watts(power: &Option<PowerInfo>) -> Option<f64> {
+    let battery = power.as_ref()?.battery.as_ref()?;
+
+    match (battery.charging, battery.discharging, battery.present_rate) {
+        (false, false, 0) => Some(0.0),
+        (_, _, 0) => None,
+        (true, false, _) | (false, true, _) if battery.present_voltage > 0 => {
+            let watts =
+                f64::from(battery.present_voltage) * f64::from(battery.present_rate) / 1_000_000.0;
+            Some(if battery.charging { watts } else { -watts })
+        }
+        _ => None,
+    }
+}
+
+fn battery_eta(
+    currents: &VecDeque<(u32, Duration)>,
+    power: &Option<PowerInfo>,
+    charge_limit: &Option<(u8, u8)>,
+) -> Option<Duration> {
+    let battery = power.as_ref()?.battery.as_ref()?;
+
+    let mut time_left = CURRENT_WINDOW;
+    let mut weighted_current = 0.0;
+    for &(current, interval) in currents.iter().rev() {
+        let sample_time = interval.min(time_left);
+        weighted_current += f64::from(current) * sample_time.as_secs_f64();
+        time_left -= sample_time;
+        if time_left.is_zero() {
+            break;
+        }
+    }
+    let average_current = weighted_current / (CURRENT_WINDOW - time_left).as_secs_f64();
+
+    let remaining = f64::from(battery.remaining_capacity);
+    let capacity_to_go = if battery.charging {
+        let limit = max_charge_limit(charge_limit)
+            .filter(|&limit| limit <= 100)
+            .unwrap_or(100);
+        let target = f64::from(battery.last_full_charge_capacity) * f64::from(limit) / 100.0;
+        (target - remaining).max(0.0)
+    } else {
+        remaining
+    };
+
+    Duration::try_from_secs_f64(capacity_to_go / average_current * 3600.0).ok()
 }
 
 fn design_capacity(power: &Option<PowerInfo>) -> Option<u32> {
@@ -343,7 +401,92 @@ fn pd_port_info(pd_port: &UsbPdPowerInfo) -> PdPortInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use framework_lib::power::BatteryInformation;
     use framework_lib::power::UsbChargeMeasures;
+
+    fn charging_power() -> Option<PowerInfo> {
+        Some(PowerInfo {
+            ac_present: true,
+            battery: Some(BatteryInformation {
+                present_voltage: 12_000,
+                present_rate: 1_000,
+                remaining_capacity: 2_000,
+                battery_count: 1,
+                current_battery_index: 0,
+                design_capacity: 5_000,
+                design_voltage: 12_000,
+                last_full_charge_capacity: 5_000,
+                cycle_count: 0,
+                charge_percentage: 40,
+                manufacturer: String::new(),
+                model_number: String::new(),
+                serial_number: String::new(),
+                battery_type: String::new(),
+                discharging: false,
+                charging: true,
+                level_critical: false,
+            }),
+        })
+    }
+
+    #[test]
+    fn battery_eta_weights_mixed_intervals_and_ignores_older_samples() {
+        let power = charging_power();
+        let charge_limit = Some((0, 80));
+        let short = Duration::from_secs(20);
+        let long = Duration::from_secs(50);
+        let mut currents = VecDeque::from([(1_000, long)]);
+
+        assert_eq!(
+            battery_eta(&currents, &power, &charge_limit),
+            Some(Duration::from_secs(7200))
+        );
+        currents.push_back((4_000, short));
+        assert_eq!(
+            battery_eta(&currents, &power, &charge_limit),
+            Some(Duration::from_secs(3600))
+        );
+        currents.push_back((1_000, long));
+        assert_eq!(
+            battery_eta(&currents, &power, &charge_limit),
+            Some(Duration::from_secs(4800))
+        );
+        assert_eq!(currents, [(1_000, long), (4_000, short), (1_000, long)]);
+    }
+
+    #[test]
+    fn battery_eta_uses_latest_direction_and_requires_valid_telemetry() {
+        let mut power = charging_power();
+        let interval = Duration::from_secs(1);
+        let currents = VecDeque::from([(1_000, interval)]);
+
+        assert_eq!(battery_power_watts(&power), Some(12.0));
+        assert_eq!(
+            battery_eta(&currents, &power, &None),
+            Some(Duration::from_secs(10_800))
+        );
+        let battery = power.as_mut().unwrap().battery.as_mut().unwrap();
+        battery.charging = false;
+        battery.discharging = true;
+        battery.present_rate = 2_000;
+        let currents = VecDeque::from([(2_000, interval)]);
+        assert_eq!(battery_power_watts(&power), Some(-24.0));
+        assert_eq!(
+            battery_eta(&currents, &power, &None),
+            Some(Duration::from_secs(3600))
+        );
+        assert_eq!(battery_eta(&VecDeque::new(), &power, &None), None);
+        assert_eq!(
+            battery_eta(&VecDeque::from([(0, interval)]), &power, &None),
+            None
+        );
+        assert_eq!(battery_eta(&currents, &None, &None), None);
+
+        let battery = power.as_mut().unwrap().battery.as_mut().unwrap();
+        battery.discharging = false;
+        battery.present_rate = 0;
+        assert_eq!(battery_eta(&VecDeque::new(), &power, &None), None);
+    }
 
     /// Builds one `UsbPdPowerInfo` per EC port index, each tagged by its
     /// `max_power` so a slot can be identified in the mapped `PdPortsInfo`.

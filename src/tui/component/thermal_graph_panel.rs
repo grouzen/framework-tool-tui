@@ -19,10 +19,28 @@ const FAN_SCALE_STEP_RPM: u32 = 100;
 const TEMP_SCALE_FLOOR_CELSIUS: u32 = 2;
 const TEMP_SCALE_STEP_CELSIUS: u32 = 5;
 
+#[derive(Default)]
+struct SessionAverage {
+    sum: u64,
+    count: u64,
+}
+
+impl SessionAverage {
+    fn record(&mut self, value: u64) {
+        self.sum += value;
+        self.count += 1;
+    }
+
+    fn rounded(&self) -> Option<u64> {
+        (self.sum + self.count / 2).checked_div(self.count)
+    }
+}
+
 pub struct FanSeries {
     pub name: String,
     pub speed: Option<FanSpeed>,
     present: bool,
+    avg: SessionAverage,
     history: HistoryGraph,
 }
 
@@ -31,6 +49,7 @@ pub struct TemperatureSeries {
     pub name: String,
     pub reading: Option<u8>,
     present: bool,
+    avg: SessionAverage,
     history: HistoryGraph,
 }
 
@@ -161,6 +180,7 @@ impl ThermalGraphPanelComponent {
                 name: fan.name.clone(),
                 speed: None,
                 present: true,
+                avg: SessionAverage::default(),
                 history: HistoryGraph::new(FAN_SCALE_FLOOR_RPM, FAN_SCALE_STEP_RPM),
             });
             series.name.clone_from(&fan.name);
@@ -170,7 +190,10 @@ impl ThermalGraphPanelComponent {
 
         for fan in self.fans.values_mut() {
             let rpm = match fan.speed {
-                Some(FanSpeed::Rpm(rpm)) => Some(u32::from(rpm)),
+                Some(FanSpeed::Rpm(rpm)) => {
+                    fan.avg.record(u64::from(rpm));
+                    Some(u32::from(rpm))
+                }
                 _ => None,
             };
             fan.history.push(rpm);
@@ -207,6 +230,7 @@ impl ThermalGraphPanelComponent {
                             name: sensor.name.clone(),
                             reading: None,
                             present: false,
+                            avg: SessionAverage::default(),
                             history: HistoryGraph::new(
                                 TEMP_SCALE_FLOOR_CELSIUS,
                                 TEMP_SCALE_STEP_CELSIUS,
@@ -219,6 +243,7 @@ impl ThermalGraphPanelComponent {
                 series.present = true;
                 if let TempSensor::Ok(temp) = sensor.temp {
                     series.reading = Some(temp);
+                    series.avg.record(u64::from(temp));
                 }
             }
         }
@@ -256,24 +281,36 @@ impl ThermalGraphPanelComponent {
         let label_style = Style::new().fg(theme.text).bg(theme.background);
 
         if let Some(selected) = self.selected_fan {
-            let history = &self.fans[&selected].history;
+            let fan = &self.fans[&selected];
+            let history = &fan.history;
+            let average = fan
+                .avg
+                .rounded()
+                .map_or_else(|| "N/A".into(), |rpm| format!("Avg {rpm} RPM"));
             frame.render_widget(
                 history
                     .bars(theme.fan_rpm_graph)
                     .with_style(self.style)
-                    .with_scale_label(format!("{} RPM", history.upper_bound()), label_style),
+                    .with_scale_label(format!("{} RPM", history.upper_bound()), label_style)
+                    .with_custom_label(average, label_style),
                 fan_area,
             );
         }
 
         if let Some(selected) = self.selected_sensor {
-            let history = &self.temperatures[selected].history;
+            let sensor = &self.temperatures[selected];
+            let history = &sensor.history;
+            let average = sensor
+                .avg
+                .rounded()
+                .map_or_else(|| "N/A".into(), |temp| format!("Avg {temp} °C"));
             frame.render_widget(
                 history
                     .bars(theme.temperature_graph)
                     .with_style(self.style)
                     .mirrored()
-                    .with_scale_label(format!("{} °C", history.upper_bound()), label_style),
+                    .with_scale_label(format!("{} °C", history.upper_bound()), label_style)
+                    .with_custom_label(average, label_style),
                 temp_area,
             );
         }
@@ -283,6 +320,7 @@ impl ThermalGraphPanelComponent {
 #[cfg(test)]
 mod tests {
     use framework_lib::power::{TempSensorInfo, ThermalInfo};
+    use ratatui::{backend::TestBackend, style::Modifier, Terminal};
 
     use super::*;
 
@@ -367,5 +405,87 @@ mod tests {
         assert_eq!(graph.selected_fan(), Some(0));
         graph.cycle_fan_left();
         assert_eq!(graph.selected_fan(), Some(2));
+    }
+
+    #[test]
+    fn tracks_session_averages_for_each_source_through_failed_polls() {
+        use framework_lib::power::FanInfo;
+
+        let mut graph = ThermalGraphPanelComponent::default();
+        let mut info = snapshot(&[(0, "CPU", 80), (1, "Memory", 40)]);
+        let thermal = info.thermal.as_mut().unwrap();
+        thermal.fans = vec![
+            FanInfo {
+                index: 0,
+                name: "First Fan".into(),
+                speed: FanSpeed::Rpm(0),
+            },
+            FanInfo {
+                index: 1,
+                name: "Second Fan".into(),
+                speed: FanSpeed::Rpm(2_400),
+            },
+        ];
+        graph.record_sample(&info);
+        assert_eq!(graph.fans[&0].avg.rounded(), Some(0));
+        graph.record_sample(&FrameworkInfo::default());
+
+        let thermal = info.thermal.as_mut().unwrap();
+        thermal.fans[0].speed = FanSpeed::Rpm(1_200);
+        thermal.fans[1].speed = FanSpeed::Rpm(1_800);
+        thermal.sensors[0].temp = TempSensor::Ok(65);
+        thermal.sensors[1].temp = TempSensor::Ok(45);
+        graph.record_sample(&info);
+
+        assert_eq!(graph.fans[&0].avg.rounded(), Some(600));
+        assert_eq!(graph.fans[&1].avg.rounded(), Some(2_100));
+        assert_eq!(graph.temperatures[0].avg.rounded(), Some(73));
+        assert_eq!(graph.temperatures[1].avg.rounded(), Some(43));
+
+        let mut new_session = ThermalGraphPanelComponent::default();
+        new_session.record_sample(&info);
+        assert_eq!(new_session.fans[&1].avg.rounded(), Some(1_800));
+        assert_eq!(new_session.temperatures[0].avg.rounded(), Some(65));
+    }
+
+    #[test]
+    fn renders_selected_session_averages_on_the_right() {
+        use framework_lib::power::FanInfo;
+
+        let mut graph = ThermalGraphPanelComponent::default();
+        let mut info = snapshot(&[(0, "CPU", 87), (1, "Memory", 40)]);
+        let thermal = info.thermal.as_mut().unwrap();
+        thermal.sensors[1].temp = TempSensor::Error;
+        thermal.fans = vec![
+            FanInfo {
+                index: 0,
+                name: "First Fan".into(),
+                speed: FanSpeed::Rpm(4_200),
+            },
+            FanInfo {
+                index: 1,
+                name: "Second Fan".into(),
+                speed: FanSpeed::Stalled,
+            },
+        ];
+        graph.record_sample(&info);
+
+        let mut terminal = Terminal::new(TestBackend::new(40, 4)).unwrap();
+        for (fan_label, temp_label) in [("Avg 4200 RPM", "Avg 87 °C"), ("N/A", "N/A")] {
+            terminal
+                .draw(|frame| graph.render(frame, frame.area(), &Theme::default()))
+                .unwrap();
+            let buffer = terminal.backend().buffer();
+            for (row, label) in [(0, fan_label), (3, temp_label)] {
+                let start = 40 - label.chars().count() as u16;
+                let readout = (start..40)
+                    .map(|column| buffer[(column, row)].symbol())
+                    .collect::<String>();
+                assert_eq!(readout, label);
+                assert!(buffer[(39, row)].modifier.contains(Modifier::DIM));
+            }
+            graph.cycle_fan_right();
+            graph.cycle_temperature_down();
+        }
     }
 }

@@ -6,7 +6,7 @@ use futures::{FutureExt, StreamExt};
 use tokio::sync::{mpsc, watch};
 
 pub enum Event {
-    Tick,
+    Tick(Duration),
     Input(crossterm::event::Event),
 }
 
@@ -48,7 +48,7 @@ impl EventLoop {
 
                 tokio::select! {
                     _ = tick_event => {
-                        let _ = tx.send(Event::Tick);
+                        let _ = tx.send(Event::Tick(tick.period()));
                     }
                     Some(Ok(event)) = input_event => {
                         let _ = tx.send(Event::Input(event));

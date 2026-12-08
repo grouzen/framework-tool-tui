@@ -33,12 +33,10 @@ impl App {
     pub fn new() -> color_eyre::Result<Self> {
         let ec = CrosEc::new();
         let fingerprint = Arc::new(Fingerprint::new(&ec)?);
-        // Pre-fetch framework info
-        let mut framework = Framework::new(ec, fingerprint.clone());
-        let info = framework.get_info();
-
         // Load config (or create default on first startup)
         let config = Config::load_or_create()?;
+        let mut framework = Framework::new(ec, fingerprint.clone());
+        let info = framework.get_info(Duration::from_millis(config.tick_interval_ms));
         let tui = Tui::new(fingerprint, &info, config)?;
 
         Ok(Self {
@@ -63,8 +61,8 @@ impl App {
             self.tui.render(terminal, &self.info)?;
 
             match event_loop.next().await? {
-                Event::Tick => {
-                    self.info = self.framework.get_info();
+                Event::Tick(tick_interval) => {
+                    self.info = self.framework.get_info(tick_interval);
                     self.tui.record_sample(&self.info);
                 }
                 Event::Input(event) => {

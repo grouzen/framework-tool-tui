@@ -72,7 +72,7 @@ impl Framework {
 
     pub fn get_info(&mut self, tick_interval: Duration) -> FrameworkInfo {
         let power = framework_lib::power::power_info(&self.ec);
-        self.record_battery_current(&power, tick_interval);
+
         let charge_limit = self.ec.get_charge_limit().ok();
         let privacy = self.ec.get_privacy_info().ok();
         let fp_brightness = self.ec.get_fp_led_level().ok();
@@ -84,6 +84,8 @@ impl Framework {
             .collect();
         let thermal = framework_lib::power::get_thermal(&self.ec).ok();
         let platform = smbios::get_platform();
+
+        self.record_battery_current(&power, tick_interval);
 
         FrameworkInfo::new(
             &power,

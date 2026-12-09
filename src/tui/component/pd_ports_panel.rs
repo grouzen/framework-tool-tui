@@ -30,12 +30,18 @@ impl PdPortsPanelComponent {
         theme: &Theme,
         info: &Option<PdPortInfo>,
     ) {
-        let block = Block::default()
+        let mut block = Block::default()
             .title(format!(" {} ", name))
             .borders(Borders::ALL)
             .border_type(BorderType::Plain);
 
         if let Some(info) = info {
+            if info.is_active_input {
+                block = block
+                    .border_type(BorderType::Thick)
+                    .border_style(Style::default().fg(theme.indication_ok));
+            }
+
             let [key_area, value_area] =
                 Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)])
                     .margin(1)
@@ -297,5 +303,48 @@ impl Component for PdPortsPanelComponent {
         );
 
         frame.render_widget(block, area);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::{backend::TestBackend, style::Color, Terminal};
+
+    use super::*;
+
+    #[test]
+    fn active_input_border_follows_the_selected_port() {
+        let mut terminal = Terminal::new(TestBackend::new(82, 28)).unwrap();
+        let mut panel = PdPortsPanelComponent::new();
+        let theme = Theme::default();
+        let mut info = FrameworkInfo {
+            charge_percentage: Some(10),
+            ..FrameworkInfo::default()
+        };
+
+        for (left_active, right_active) in [(true, false), (false, true), (false, false)] {
+            info.pd_ports.left_back = Some(PdPortInfo {
+                is_active_input: left_active,
+                ..PdPortInfo::default()
+            });
+            info.pd_ports.right_back = Some(PdPortInfo {
+                is_active_input: right_active,
+                ..PdPortInfo::default()
+            });
+            terminal
+                .draw(|frame| panel.render(frame, frame.area(), &theme, &info))
+                .unwrap();
+
+            let buffer = terminal.backend().buffer();
+            for (x, active) in [(2, left_active), (42, right_active)] {
+                let corner = &buffer[(x, 2)];
+                let (symbol, color) = if active {
+                    ("┏", theme.indication_ok)
+                } else {
+                    ("┌", Color::Reset)
+                };
+                assert_eq!((corner.symbol(), corner.fg), (symbol, color));
+            }
+        }
     }
 }

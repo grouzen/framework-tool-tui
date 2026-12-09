@@ -103,6 +103,7 @@ pub struct PdPortsInfo {
 #[derive(Default)]
 pub struct PdPortInfo {
     pub role: String,
+    pub is_active_input: bool,
     pub dualrole: String,
     pub charging_type: String,
     pub max_power: u32,
@@ -388,6 +389,7 @@ fn pd_port_info(pd_port: &UsbPdPowerInfo) -> PdPortInfo {
 
     PdPortInfo {
         role,
+        is_active_input: matches!(pd_port.role, UsbPowerRoles::Sink),
         dualrole,
         charging_type,
         max_power,
@@ -521,6 +523,21 @@ mod tests {
         assert_eq!(slot_power(&info.right_front), 1);
         assert_eq!(slot_power(&info.left_front), 2);
         assert_eq!(slot_power(&info.left_back), 3);
+    }
+
+    #[test]
+    fn pd_ports_info_marks_only_the_selected_sink_as_active_input() {
+        let mut ports = pd_ports();
+        ports[0].as_mut().unwrap().role = UsbPowerRoles::Source;
+        ports[2].as_mut().unwrap().role = UsbPowerRoles::SinkNotCharging;
+        ports[3].as_mut().unwrap().role = UsbPowerRoles::Sink;
+
+        let info = pd_ports_info(ports, None);
+
+        assert!(info.left_back.unwrap().is_active_input);
+        assert!(!info.left_front.unwrap().is_active_input);
+        assert!(!info.right_back.unwrap().is_active_input);
+        assert!(!info.right_front.unwrap().is_active_input);
     }
 
     #[test]

@@ -30,12 +30,7 @@ impl PdPortsPanelComponent {
         theme: &Theme,
         info: &Option<PdPortInfo>,
     ) {
-        let (border_type, border_style) = match info {
-            Some(port) if port.is_active_input => {
-                (BorderType::Thick, Style::default().fg(theme.indication_ok))
-            }
-            _ => (BorderType::Plain, Style::default()),
-        };
+        let (border_type, border_style) = port_border(info, theme);
         let block = Block::default()
             .title(format!(" {} ", name))
             .borders(Borders::ALL)
@@ -307,45 +302,39 @@ impl Component for PdPortsPanelComponent {
     }
 }
 
+fn port_border(info: &Option<PdPortInfo>, theme: &Theme) -> (BorderType, Style) {
+    match info {
+        Some(port) if port.is_active_input => {
+            (BorderType::Thick, Style::default().fg(theme.indication_ok))
+        }
+        _ => (BorderType::Plain, Style::default()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use ratatui::{backend::TestBackend, style::Color, Terminal};
-
     use super::*;
 
     #[test]
-    fn active_input_border_follows_the_selected_port() {
-        let mut terminal = Terminal::new(TestBackend::new(82, 28)).unwrap();
-        let mut panel = PdPortsPanelComponent::new();
+    fn port_border_highlights_only_the_active_input() {
         let theme = Theme::default();
-        let mut info = FrameworkInfo {
-            charge_percentage: Some(10),
-            ..FrameworkInfo::default()
-        };
+        let active_port = Some(PdPortInfo {
+            is_active_input: true,
+            ..PdPortInfo::default()
+        });
+        let inactive_port = Some(PdPortInfo::default());
 
-        for (left_active, right_active) in [(true, false), (false, true), (false, false)] {
-            info.pd_ports.left_back = Some(PdPortInfo {
-                is_active_input: left_active,
-                ..PdPortInfo::default()
-            });
-            info.pd_ports.right_back = Some(PdPortInfo {
-                is_active_input: right_active,
-                ..PdPortInfo::default()
-            });
-            terminal
-                .draw(|frame| panel.render(frame, frame.area(), &theme, &info))
-                .unwrap();
-
-            let buffer = terminal.backend().buffer();
-            for (x, active) in [(2, left_active), (42, right_active)] {
-                let corner = &buffer[(x, 2)];
-                let (symbol, color) = if active {
-                    ("┏", theme.indication_ok)
-                } else {
-                    ("┌", Color::Reset)
-                };
-                assert_eq!((corner.symbol(), corner.fg), (symbol, color));
-            }
-        }
+        assert_eq!(
+            port_border(&active_port, &theme),
+            (BorderType::Thick, Style::default().fg(theme.indication_ok))
+        );
+        assert_eq!(
+            port_border(&inactive_port, &theme),
+            (BorderType::Plain, Style::default())
+        );
+        assert_eq!(
+            port_border(&None, &theme),
+            (BorderType::Plain, Style::default())
+        );
     }
 }

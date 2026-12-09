@@ -31,10 +31,9 @@ impl PdPortsPanelComponent {
         info: &Option<PdPortInfo>,
     ) {
         let (border_type, border_style) = match info {
-            Some(PdPortInfo {
-                is_active_input: true,
-                ..
-            }) => (BorderType::Thick, Style::default().fg(theme.indication_ok)),
+            Some(port) if port.is_active_input => {
+                (BorderType::Thick, Style::default().fg(theme.indication_ok))
+            }
             _ => (BorderType::Plain, Style::default()),
         };
         let block = Block::default()

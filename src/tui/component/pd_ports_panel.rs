@@ -30,11 +30,12 @@ impl PdPortsPanelComponent {
         theme: &Theme,
         info: &Option<PdPortInfo>,
     ) {
-        let is_active_input = info.as_ref().is_some_and(|port| port.is_active_input);
-        let (border_type, border_style) = if is_active_input {
-            (BorderType::Thick, Style::default().fg(theme.indication_ok))
-        } else {
-            (BorderType::Plain, Style::default())
+        let (border_type, border_style) = match info {
+            Some(PdPortInfo {
+                is_active_input: true,
+                ..
+            }) => (BorderType::Thick, Style::default().fg(theme.indication_ok)),
+            _ => (BorderType::Plain, Style::default()),
         };
         let block = Block::default()
             .title(format!(" {} ", name))

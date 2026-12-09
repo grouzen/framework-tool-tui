@@ -30,18 +30,19 @@ impl PdPortsPanelComponent {
         theme: &Theme,
         info: &Option<PdPortInfo>,
     ) {
-        let mut block = Block::default()
+        let is_active_input = info.as_ref().is_some_and(|port| port.is_active_input);
+        let (border_type, border_style) = if is_active_input {
+            (BorderType::Thick, Style::default().fg(theme.indication_ok))
+        } else {
+            (BorderType::Plain, Style::default())
+        };
+        let block = Block::default()
             .title(format!(" {} ", name))
             .borders(Borders::ALL)
-            .border_type(BorderType::Plain);
+            .border_type(border_type)
+            .border_style(border_style);
 
         if let Some(info) = info {
-            if info.is_active_input {
-                block = block
-                    .border_type(BorderType::Thick)
-                    .border_style(Style::default().fg(theme.indication_ok));
-            }
-
             let [key_area, value_area] =
                 Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)])
                     .margin(1)

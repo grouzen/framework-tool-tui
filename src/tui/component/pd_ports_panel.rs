@@ -30,10 +30,12 @@ impl PdPortsPanelComponent {
         theme: &Theme,
         info: &Option<PdPortInfo>,
     ) {
+        let (border_type, border_style) = port_border(info, theme);
         let block = Block::default()
             .title(format!(" {} ", name))
             .borders(Borders::ALL)
-            .border_type(BorderType::Plain);
+            .border_type(border_type)
+            .border_style(border_style);
 
         if let Some(info) = info {
             let [key_area, value_area] =
@@ -297,5 +299,42 @@ impl Component for PdPortsPanelComponent {
         );
 
         frame.render_widget(block, area);
+    }
+}
+
+fn port_border(info: &Option<PdPortInfo>, theme: &Theme) -> (BorderType, Style) {
+    match info {
+        Some(port) if port.is_active_input => {
+            (BorderType::Thick, Style::default().fg(theme.indication_ok))
+        }
+        _ => (BorderType::Plain, Style::default()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn port_border_highlights_only_the_active_input() {
+        let theme = Theme::default();
+        let active_port = Some(PdPortInfo {
+            is_active_input: true,
+            ..PdPortInfo::default()
+        });
+        let inactive_port = Some(PdPortInfo::default());
+
+        assert_eq!(
+            port_border(&active_port, &theme),
+            (BorderType::Thick, Style::default().fg(theme.indication_ok))
+        );
+        assert_eq!(
+            port_border(&inactive_port, &theme),
+            (BorderType::Plain, Style::default())
+        );
+        assert_eq!(
+            port_border(&None, &theme),
+            (BorderType::Plain, Style::default())
+        );
     }
 }
